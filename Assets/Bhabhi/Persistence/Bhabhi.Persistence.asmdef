@@ -1,0 +1,13 @@
+{
+    "name": "Bhabhi.Persistence",
+    "rootNamespace": "Bhabhi.Persistence",
+    "references": ["Bhabhi.Core"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": []
+}

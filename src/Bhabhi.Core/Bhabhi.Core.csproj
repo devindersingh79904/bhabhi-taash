@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Pure C# core per architecture.md §1: no UnityEngine references; consumed by Unity asmdef AND dotnet tests from ONE source tree (no duplication). -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RootNamespace>Bhabhi.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Single source of truth lives under Assets/Bhabhi/Core so Unity picks up identical files via the .asmdef tree above without copying anything. -->
+    <Compile Include="../../Assets/Bhabhi/Core/**/*.cs" LinkBase="Core" />
+  </ItemGroup>
+
+</Project>

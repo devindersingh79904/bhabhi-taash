@@ -1,0 +1,13 @@
+{
+    "name": "Bhabhi.UI",
+    "rootNamespace": "Bhabhi.UI",
+    "references": ["Bhabhi.Core"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": []
+}

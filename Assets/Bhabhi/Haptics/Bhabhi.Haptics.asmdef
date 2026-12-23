@@ -1,0 +1,13 @@
+{
+    "name": "Bhabhi.Haptics",
+    "rootNamespace": "Bhabhi.Haptics",
+    "references": ["Bhabhi.Core"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": []
+}
