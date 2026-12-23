@@ -39,3 +39,6 @@ Spacing 4, 8, 12, 16, 24, 32. Radius: cards 8, panels 20, buttons and pills full
 
 ## Accessibility
 Text contrast at least 4.5:1, touch targets at least 48dp, everything interactive inside the safe area.
+
+## Decisions
+- All three themes are dark. A light theme was considered under BHABI-3 and left out: white cards need a dark table to stand out.

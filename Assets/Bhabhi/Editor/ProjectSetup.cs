@@ -87,7 +87,8 @@ namespace Bhabhi.Editor
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)config.MinSdk;
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
-            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.Android.bundleVersionCode = config.VersionCode;
+            PlayerSettings.SplashScreen.logos = new[] { PlayerSettings.SplashScreenLogo.Create(2, SplashLogo()) };
             PlayerSettings.SplashScreen.backgroundColor = new Color32(0x07, 0x24, 0x16, 255);
             PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { Icon("Icon") }, IconKind.Any);
 #if UNITY_ANDROID
@@ -95,6 +96,19 @@ namespace Bhabhi.Editor
             foreach (PlatformIcon icon in icons) icon.SetTextures(Icon("IconBackground"), Icon("IconForeground"));
             PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive, icons);
 #endif
+        }
+
+        private static Sprite SplashLogo()
+        {
+            const string path = IconFolder + "Splash.png";
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (importer.textureType != TextureImporterType.Sprite)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
         private static Texture2D Icon(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>(IconFolder + name + ".png");
@@ -106,6 +120,36 @@ namespace Bhabhi.Editor
             ConfigurePlayer();
             EditorUserBuildSettings.buildAppBundle = bundle;
             Directory.CreateDirectory("Builds");
+            try
+            {
+                if (bundle) UseReleaseKey();
+                BuildPlayer(bundle);
+            }
+            finally
+            {
+                PlayerSettings.Android.useCustomKeystore = false;
+                PlayerSettings.Android.keystoreName = PlayerSettings.Android.keyaliasName = string.Empty;
+                PlayerSettings.Android.keystorePass = PlayerSettings.Android.keyaliasPass = string.Empty;
+            }
+        }
+
+        /// <summary>Release bundles must be signed with the upload key, whose details stay out of the project.</summary>
+        private static void UseReleaseKey()
+        {
+            string Need(string name)
+            {
+                string value = System.Environment.GetEnvironmentVariable(name);
+                return string.IsNullOrEmpty(value) ? throw new BuildFailedException("Set " + name + " to sign the release bundle (see .env.example).") : value;
+            }
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = Need("BHABHI_KEYSTORE");
+            PlayerSettings.Android.keystorePass = Need("BHABHI_KEYSTORE_PASSWORD");
+            PlayerSettings.Android.keyaliasName = Need("BHABHI_KEY_ALIAS");
+            PlayerSettings.Android.keyaliasPass = Need("BHABHI_KEY_PASSWORD");
+        }
+
+        private static void BuildPlayer(bool bundle)
+        {
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Select(s => s.path).ToArray(),

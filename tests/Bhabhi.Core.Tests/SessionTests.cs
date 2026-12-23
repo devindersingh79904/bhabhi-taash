@@ -84,13 +84,49 @@ namespace Bhabhi.Core.Tests
         }
 
         [Test]
+        public void LastHumanGetsOneHandoverShieldAndThenNoneUnlessThePhoneWasPutAway()
+        {
+            int turnsAlone = 0;
+            for (long seed = 0; seed < 200; seed++)
+            {
+                using GameSession s = Session("HHBB", seed);
+                int shieldsAlone = 0;
+                while (s.Phase != SessionPhase.Over)
+                {
+                    bool alone = s.Engine.IsActive(0) != s.Engine.IsActive(1);
+                    switch (s.Phase)
+                    {
+                        case SessionPhase.Replaying: s.TryNextEvent(out _); break;
+                        case SessionPhase.BotTurn: s.PlayBotTurn(); break;
+                        case SessionPhase.PrivacyShield:
+                            if (alone) Assert.That(++shieldsAlone, Is.EqualTo(1), $"seed={seed}");
+                            s.ConfirmShield();
+                            break;
+                        case SessionPhase.HumanTurn:
+                            int me = s.Engine.CurrentSeat;
+                            Assert.That(s.VisibleSeat, Is.EqualTo(me));
+                            if (alone && ++turnsAlone % 3 == 0)
+                            {
+                                s.HideHands();
+                                Assert.That((s.Phase, s.VisibleSeat), Is.EqualTo((SessionPhase.PrivacyShield, -1)));
+                                s.ConfirmShield();
+                            }
+                            s.PlayCard(s.Engine.LegalCards(me)[0]);
+                            break;
+                    }
+                }
+            }
+            Assert.That(turnsAlone, Is.GreaterThan(100));
+        }
+
+        [Test]
         public void OnlyTheLeftNeighbourCanBeTaken()
         {
             using GameSession s = Session("HHHH", 1);
             s.ConfirmShield();
             int me = s.Engine.CurrentSeat;
             Assert.That(s.ValidateTakeTarget((me + 1) % 4), Is.EqualTo(MoveError.None));
-            Assert.That(s.ValidateTakeTarget((me + 2) % 4), Is.EqualTo(MoveError.NotYourTurn));
+            Assert.That(s.ValidateTakeTarget((me + 2) % 4), Is.EqualTo(MoveError.NotLeftNeighbour));
         }
 
         [Test]

@@ -54,6 +54,22 @@ namespace Bhabhi.Core.Tests
             Assert.That(Choose(BotLevel.Medium, g, m), Is.EqualTo(C("QH")));
         }
 
+        // The leader or the next seat picks up after seat "void" cannot follow hearts, and then leads.
+        [TestCase("9H 4S|KH 3H 5C 6D|QC 4C|8H 7S", 0, 1, "5C", Description = "the void seat is next, so a heart would come straight back")]
+        [TestCase("5H 4S|QC 4D|8H 7S|AH 6H 2C", 3, 3, "5H", Description = "somebody else can beat a low heart before the void seat plays")]
+        public void MediumLeadsIntoAVoidOnlyWhenSomeoneElseWillPickUp(string hands, int leader, int picker, string expected)
+        {
+            MatchEngine g = Game(hands, leader);
+            using var m = new BotMemory(g);
+            for (int i = 0; i < 3; i++)
+            {
+                int seat = g.CurrentSeat;
+                g.Play(seat, C(hands.Split('|')[seat].Split(' ')[0]));
+            }
+            Assert.That((g.CurrentSeat, g.AwaitingLead), Is.EqualTo((picker, true)));
+            Assert.That(Choose(BotLevel.Medium, g, m), Is.EqualTo(C(expected)));
+        }
+
         [Test]
         public void HardAvoidsLeadingHighIntoAKnownVoid()
         {

@@ -32,6 +32,7 @@ namespace Bhabhi.Core.Tests
             }
             TestContext.Out.WriteLine($"players={players} matches={MatchesPerTable} longest={longest} largestHand={largestHand} takes={takes}");
             Assert.That(takes, Is.GreaterThan(0));
+            Assert.That(largestHand, Is.GreaterThan(35));
         }
 
         [Test]
@@ -49,6 +50,22 @@ namespace Bhabhi.Core.Tests
             TestContext.Out.WriteLine($"losses easy={losses[0]} medium={losses[1]} hard={losses[2]} of {matches}");
             Assert.That(losses[0], Is.GreaterThan(losses[1] * 1.1));
             Assert.That(losses[1], Is.GreaterThan(losses[2] * 1.1));
+        }
+
+        /// <summary>A bot that misjudges which cards are still held loses about 11% here; an even share is 25%.</summary>
+        [Test]
+        public void HardCountsCardsWellEnoughToBeatMediumBots()
+        {
+            int losses = 0, hand = 0, takes = 0;
+            const int matches = 4_000;
+            for (int seed = 0; seed < matches; seed++)
+            {
+                int hard = seed / 4 % 4;
+                BotLevel[] levels = Enumerable.Range(0, 4).Select(i => i == hard ? BotLevel.Hard : BotLevel.Medium).ToArray();
+                if (Run(new MatchSettings(4, seed % 4), levels, new SeededRandomSource(seed), false, ref hand, ref takes).Result.LoserSeat == hard) losses++;
+            }
+            TestContext.Out.WriteLine($"hard lost {losses} of {matches}");
+            Assert.That(losses, Is.LessThan(matches * 0.095));
         }
 
         private static MatchEngine Run(MatchSettings settings, BotLevel[] levels, IRandomSource rng, bool useTake, ref int largestHand, ref int takes)

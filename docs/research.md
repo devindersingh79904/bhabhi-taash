@@ -54,7 +54,7 @@
 | **Last Card Power Win** | Waste draw vs. Left-neighbor draw vs. Free escape (3+P) | **Waste Draw** (neighbor fallback) | `Waste Draw / Neighbor Draw / Free Escape` |
 | **Take from Left** | Allowed at trick start (all cards) vs. Disabled vs. Coin-offer | **On (Trick Start)** | `Take from Left: On / Off` |
 | **Direction & Deal** | Clockwise 1-by-1 vs. Anticlockwise (`Take from Right`) / Handicap | **Clockwise 1-by-1** (rotating dealer) | `Direction` (optional) |
-| **Match Format** | Single round vs. Multi-round Letters (`B-H-A-B-H-I`) | **Single Round + Letters Match** | Match mode selector |
+| **Match Format** | Single round vs. Multi-round Letters (`B-H-A-B-H-I`) | **Single Round** (letters match not in version 1) | None |
 | **Loser Title** | `Bhabhi` vs. `Pabho` / `Donkey` (cultural sensitivity) | **`Bhabhi` (configurable)** | `Loser Label` toggle |
 | **3P / >6P / Trump** | 3P (`18,17,17`); 7–10P (2 decks); Kerala *Donkey* (trump) | **4–6P, 1 deck, No-Trump** | 3P optional; 2-deck/Donkey post-MVP |
 

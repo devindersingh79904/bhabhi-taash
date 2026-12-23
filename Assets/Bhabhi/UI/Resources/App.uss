@@ -48,6 +48,8 @@
 .dialog { width: 100%; max-width: 420px; background-color: #0B2F1E; }
 .dialog-no { margin-top: 12px; }
 .overlay.shield { background-color: #072416; }
+.overlay.sheet { align-items: stretch; padding: 16px; }
+.mine { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shield-body { width: 100%; max-width: 420px; }
 
 .home-cards { flex-grow: 1; min-height: 150px; flex-direction: row; align-items: center; justify-content: center; }

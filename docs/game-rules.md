@@ -4,7 +4,7 @@
 
 ## 1. Constants & Dealing
 - Deck: standard **52 cards**, no jokers, **no trump**. Rank high→low: `A K Q J 10 9 8 7 6 5 4 3 2`.
-- Players `N ∈ {4,5,6}` (settings-driven). Seats are offsets from the current dealer (`+k` = k-th seat clockwise from dealer). Dealer rotates clockwise after each completed round.
+- Players `N ∈ {4,5,6}` (settings-driven). Seats are offsets from the current dealer (`+k` = k-th seat clockwise from dealer). Dealer rotates clockwise after each completed round, except Restart, which keeps the dealer.
 - Dealt clockwise **1 card at a time starting from dealer's left**:
 
 | N | Hand sizes (clockwise from dealer) | Who gets extra cards | Σ |
@@ -27,7 +27,7 @@ The UI adds presentation states while it replays events, with input locked. `Dea
 | AwaitingInput → AnimatingCard | a command returned `MoveError.None` |
 | AnimatingCard → ResolvingTrick | `TrickClean` or `Thulla` is next in the queue |
 | AnimatingCard, ResolvingTrick → AwaitingInput | the event queue is empty and no shield is needed |
-| any → PrivacyShield | the turn moves to a different human; skipped when one active human remains |
+| any → PrivacyShield | the turn moves to a different human; after the last human has taken the phone it is shown again only if the app was left |
 | PrivacyShield → AwaitingInput | the named player confirms |
 | any → GameOver | `MatchEnded` |
 | GameOver → Dealing | restart: new engine, new correlation id, animations cancelled |
@@ -72,13 +72,13 @@ Setting `LastCardMode ∈ {WasteDraw, NeighborDraw, FreeEscape}` (research §2 r
 | Last-card mode | WasteDraw (neighbor fallback) | per §4.1 modes Waste/Neighbor/Free | n/a (3-value enum) | research §2 row 3 |
 | Take from Left | **ON** at trick start, all cards transfer | long-press left seat → modal → §4.2 | disabled; 2P guard warns/instant-loss risk | research §2 row 4 |
 | Direction (deal order) | Clockwise 1-by-1, rotating dealer | canonical clockwise | anticlockwise "Take from Right" variant (optional post-MVP) | research §2 row 5 |
-| Match format | single round (+ letters `B-H-A-B-H-I` observed) | letters multi-round match mode selector available | single-round only | see Open items Q4 — source cell ambiguous |
+| Match format | single round | running score across rounds | letters match not in version 1 | Q4, closed |
 | Loser label | `Bhabhi` (configurable) | display string swap only (`Pabho`/`Donkey`) | — | research §2 row 7 |
 | Handedness | Center | UI mirror of secondary controls (**no rule effect**; legality identical for L/R users) | Right / Left mirrors asym controls | research §3 ergo notes |
 
 ## 7. Invariants for Headless Validation (asserted by Core tests & sims ≥10k matches)
 1. **I1 Conservation**: hands + waste = exactly 52 after every state transition (violation = FATAL log, sim fail).
-2. **I2 Deal counts** match §1 table per N; total always 52; dealer seat rotates each completed round.
+2. **I2 Deal counts** match §1 table per N; total always 52; dealer seat rotates each completed round (Restart keeps it).
 3. **I3 Turn rotation**: strictly clockwise ring; escaped seats skipped permanently.
 4. **I4 Follow-suit enforcement**: engine never accepts off-suit while player holds ≥1 led-suit card (strict mode aside from opening lead restriction which is separate).
 5. **I5 Thulla stop atomicity**: trick ends at first void play; no further plays recorded that trick; pickup goes solely to highest led-suit played set at stop time.
@@ -91,11 +91,11 @@ Setting `LastCardMode ∈ {WasteDraw, NeighborDraw, FreeEscape}` (research §2 r
 ## Open Items (flagged contradictions/ambiguities — pending product decisions)
 - Q3 closed: every hand has at least 8 cards on trick 1, so a last-card win cannot happen there.
 - Q2 closed: ranks beyond 3 score 0.
-- Q4 research §2 "Match Format" cell lists two bold defaults ("Single Round + Letters Match") without picking one.
+- Q4 closed: the app plays single rounds and keeps a running score. The letters match (B-H-A-B-H-I) is not part of version 1.
 
 ## 8. Bots
 Bots see their own hand and public information only (`BotView`, `BotMemory`), and never use take-from-left.
 - **Easy**: random legal card; while others can still act, picks two at random and plays the lower.
-- **Medium**: leads its lowest card, ducks just under the best card, and sheds its highest card when discarding, last to act, or on protected trick 1.
-- **Hard**: counts discards, voids and picked-up cards, and weighs the risk of a pickup against shedding a high card.
+- **Medium**: leads its lowest card, prefers a low card in a suit where a later player is known to be void and someone else will pick up, avoids suits where it would pick up itself, ducks just under the best card, and sheds its highest card when discarding, last to act, or on protected trick 1.
+- **Hard**: counts discards, voids and picked-up cards, and weighs the risk of a pickup against shedding a high card. The estimate sharpens as cards leave play, which decides the endgame; a draw from the waste resets the discards it remembers.
 - Delay: 450-900 ms; 250 ms with one legal card (deliberately prompt); 200 ms once all humans are safe; halved at 2x speed.

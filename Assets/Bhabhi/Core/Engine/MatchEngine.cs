@@ -25,6 +25,7 @@ namespace Bhabhi.Core.Engine
         TakeBlockedForLastTwo,
         MustLeadDrawnCard,
         Busy,
+        NotLeftNeighbour,
     }
 
     /// <summary>

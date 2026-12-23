@@ -35,7 +35,8 @@ Thumbs.db
 /[Bb]uilds/
 /*.apk
 /*.aab
-/*.keystore
+*.keystore
+*.jks
 /*.slnx
 /[Bb]habhi.sln
 /Assembly-CSharp*.csproj

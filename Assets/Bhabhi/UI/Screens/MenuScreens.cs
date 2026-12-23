@@ -31,8 +31,8 @@ namespace Bhabhi.UI.Screens
                 Ui.Text(T("tagline"), "body center"),
                 cards,
                 Ui.Box("panel row",
-                    Avatar(p.Name, p.Avatar),
-                    Ui.Box("profile-text", Ui.Text(p.Name, "heading"), Ui.Text(T("safeRate", ScoreScreen.SafeRate(p)), "caption")),
+                    Avatar(App.PlayerName, p.Avatar),
+                    Ui.Box("profile-text", Ui.Text(App.PlayerName, "heading"), Ui.Text(T("safeRate", ScoreScreen.SafeRate(p)), "caption")),
                     Ui.Text(T("points", p.Points), "heading gold")),
                 Ui.Box("stack",
                     Ui.Button(T("playSolo"), "btn-primary", () => App.ShowSetup(false)),
@@ -112,7 +112,7 @@ namespace Bhabhi.UI.Screens
         {
             _family = family;
             _players = app.DefaultPlayers;
-            _names[0] = app.Data.Profile.Name;
+            _names[0] = app.PlayerName;
         }
 
         public override VisualElement Build()
@@ -172,14 +172,14 @@ namespace Bhabhi.UI.Screens
             _options.Add(Ui.Text(T("passInfo"), "caption"));
         }
 
-        private string DefaultName(int seat) => _kinds[seat] == 0 ? "Player " + (seat + 1) : BotNames[Math.Max(0, seat - 1)];
+        private string DefaultName(int seat) => _kinds[seat] == 0 ? T("playerN", seat + 1) : BotNames[Math.Max(0, seat - 1)];
 
         private void Start()
         {
             if (!_family)
             {
                 IEnumerable<SeatConfig> bots = BotNames.Take(_players - 1).Select(n => SeatConfig.Computer(n, _level));
-                App.StartMatch(new[] { SeatConfig.Human(App.Data.Profile.Name) }.Concat(bots).ToList());
+                App.StartMatch(new[] { SeatConfig.Human(App.PlayerName) }.Concat(bots).ToList());
                 return;
             }
             if (_kinds.Take(_players).Count(k => k == 0) < 2)
@@ -229,11 +229,13 @@ namespace Bhabhi.UI.Screens
                 Ui.Scroll(Ui.Box("panel", rows)),
                 Ui.Box("stack",
                     Ui.Button(T("playAgain"), "btn-primary", () => Leave(App.PlayAgain)),
-                    Ui.Button(T("home"), "btn-secondary", () => Leave(App.ShowHome))));
+                    Ui.Box("pills gap",
+                        Ui.Button(T("restart"), "pill btn-secondary", () => Leave(App.Restart)),
+                        Ui.Button(T("home"), "pill btn-secondary", () => Leave(App.ShowHome)))));
         }
 
         /// <summary>A fast double tap must not start two matches.</summary>
-        private void Leave(Action next)
+        internal void Leave(Action next)
         {
             if (_leaving) return;
             _leaving = true;
@@ -282,11 +284,12 @@ namespace Bhabhi.UI.Screens
         public override VisualElement Build()
         {
             PlayerProfile p = App.Data.Profile;
-            var name = new TextField { value = p.Name, maxLength = PlayerProfile.MaxNameLength }.With("field");
+            var name = new TextField { value = App.PlayerName, maxLength = PlayerProfile.MaxNameLength }.With("field");
             name.RegisterCallback<FocusOutEvent>(_ =>
             {
-                p.Name = name.value;
-                name.SetValueWithoutNotify(p.Name);
+                string typed = PlayerNames.Clean(name.value);
+                p.Name = typed == T("defaultName") ? null : typed;
+                name.SetValueWithoutNotify(App.PlayerName);
                 App.Save();
             });
 
@@ -343,12 +346,11 @@ namespace Bhabhi.UI.Screens
 
         public RulesScreen(App app) : base(app) { }
 
-        public override VisualElement Build()
-        {
-            VisualElement[] sections = Enumerable.Range(1, Sections)
-                .Select(i => Ui.Box("panel", Ui.Text(T("r" + i + "t"), "heading gold"), Ui.Text(T("r" + i + "b"), "body"))).ToArray();
-            return Ui.Box("screen", Ui.Header(T("back"), T("rules"), OnBack), Ui.Scroll(sections));
-        }
+        public override VisualElement Build() => Ui.Box("screen", Ui.Header(T("back"), T("rules"), OnBack), Content());
+
+        /// <summary>Shared with the in-game menu.</summary>
+        public static VisualElement Content() => Ui.Scroll(Enumerable.Range(1, Sections)
+            .Select(i => Ui.Box("panel", Ui.Text(T("r" + i + "t"), "heading gold"), Ui.Text(T("r" + i + "b"), "body"))).ToArray());
     }
 
     internal sealed class SettingsScreen : AppScreen

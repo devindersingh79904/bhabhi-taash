@@ -131,7 +131,10 @@ namespace Bhabhi.UI
             ["r6b"] = Row("Chaal shuru karne se pehle baayein player ke saare cards le sakte ho. Woh turant SAFE ho jata hai. Do players bachne par band.", "Before you lead, you may take every card from the player on your left, who is then safe. Not available with two players left.", "चाल शुरू करने से पहले बाएँ खिलाड़ी के सारे पत्ते ले सकते हो। वह तुरंत सुरक्षित। दो खिलाड़ी बचने पर बंद।"),
             ["r7t"] = Row("Points", "Points", "अंक"),
             ["r7b"] = Row("Pehla safe +3, doosra +2, teesra +1, Bhabhi -3.", "First safe +3, second +2, third +1, Bhabhi -3.", "पहला सुरक्षित +3, दूसरा +2, तीसरा +1, भाभी -3।"),
-            ["errTurn"] = Row("Abhi tumhari baari nahi hai", "Not possible right now", "अभी नहीं कर सकते"),
+            ["errTurn"] = Row("Abhi nahi kar sakte", "Not possible right now", "अभी नहीं कर सकते"),
+            ["errLeft"] = Row("Sirf tumhare baayein wale player ke cards", "Only the player on your left", "सिर्फ़ तुम्हारे बाएँ वाले खिलाड़ी के पत्ते"),
+            ["defaultName"] = Row("Player", "Player", "खिलाड़ी"),
+            ["playerN"] = Row("Player {0}", "Player {0}", "खिलाड़ी {0}"),
             ["errTakeOff"] = Row("Yeh rule settings me band hai", "This rule is off in Settings", "यह नियम सेटिंग्स में बंद है"),
             ["errTakeLate"] = Row("Sirf trick shuru hone se pehle", "Only before you lead a trick", "सिर्फ़ चाल शुरू करने से पहले"),
             ["errTakeTwo"] = Row("Sirf 2 players bache hain", "Not with two players left", "सिर्फ़ 2 खिलाड़ी बचे हैं"),
@@ -157,6 +160,7 @@ namespace Bhabhi.UI
                 case MoveError.TakeDisabled: return Get("errTakeOff");
                 case MoveError.TakeOnlyBeforeLead: return Get("errTakeLate");
                 case MoveError.TakeBlockedForLastTwo: return Get("errTakeTwo");
+                case MoveError.NotLeftNeighbour: return Get("errLeft");
                 case MoveError.MustLeadDrawnCard: return Get("errDrawn");
                 default: return Get("errTurn");
             }

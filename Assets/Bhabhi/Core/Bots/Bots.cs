@@ -51,18 +51,28 @@ namespace Bhabhi.Core.Bots
         private Card Pick(IReadOnlyList<Card> cards) => cards[_rng.NextNonNegativeBelow(cards.Count)];
     }
 
-    /// <summary>Leads low, ducks under the current best, and sheds its highest card whenever that is safe.</summary>
+    /// <summary>Leads low (into a trap for someone else when it sees one), ducks under the best card, and sheds high when safe.</summary>
     public sealed class MediumBot : IBot
     {
         public Card Choose(BotView view)
         {
             IReadOnlyList<Card> legal = view.Legal;
-            if (view.LedSuit == null) return Lowest(legal);
+            if (view.LedSuit == null) return legal.OrderBy(c => LeadRisk(view, c)).ThenBy(c => c).First();
             bool discarding = legal[0].Suit != view.LedSuit;
             if (discarding || view.TrickIsProtected || view.SeatsStillToAct().Count == 0) return Highest(legal);
             int best = view.BestLedRank();
             List<Card> under = legal.Where(c => c.RankValue < best).ToList();
             return under.Count > 0 ? Highest(under) : Lowest(legal);
+        }
+
+        /// <summary>0 when a known void will thulla somebody else, 2 when it would thulla this bot, otherwise 1.</summary>
+        private static int LeadRisk(BotView view, Card card)
+        {
+            const int lowEnoughToBeBeaten = 8;
+            IReadOnlyList<int> later = view.SeatsStillToAct();
+            int before = later.TakeWhile(seat => !view.Memory.IsKnownVoid(seat, card.Suit)).Count();
+            if (before == later.Count) return 1;
+            return before > 0 && card.RankValue <= lowEnoughToBeBeaten ? 0 : 2;
         }
 
         private static Card Highest(IEnumerable<Card> cards) => cards.OrderByDescending(c => c).First();
@@ -72,7 +82,8 @@ namespace Bhabhi.Core.Bots
 
     /// <summary>
     /// Counts cards and voids to estimate, for each legal card, the chance of being thulla'd while holding
-    /// power, and weighs it against the benefit of shedding a high card.
+    /// power, and weighs it against the benefit of shedding a high card. The estimate gets
+    /// sharper as cards leave play, until a draw from the waste makes the remembered discards uncertain.
     /// </summary>
     public sealed class HardBot : IBot
     {
@@ -86,6 +97,8 @@ namespace Bhabhi.Core.Bots
                 ? view.Legal.OrderByDescending(c => Danger(view, c)).ThenByDescending(c => c).First()
                 : view.Legal.OrderBy(c => Cost(view, c)).ThenByDescending(c => c).First();
         }
+
+        private static readonly Suit[] AllSuits = { Suit.Spades, Suit.Hearts, Suit.Diamonds, Suit.Clubs };
 
         /// <summary>How much a card is worth getting rid of: high rank, in a suit others are running out of.</summary>
         private static double Danger(BotView view, Card card)
@@ -107,7 +120,8 @@ namespace Bhabhi.Core.Bots
         private static double ThullaChance(BotView view, Suit suit, IReadOnlyList<int> later)
         {
             int unseenInSuit = Unseen(view, suit).Count;
-            int hidden = Math.Max(1, 52 - view.Hand.Count);
+            // Only cards that may still be held count, so the estimate sharpens as cards are discarded.
+            int hidden = Math.Max(1, AllSuits.Sum(s => Unseen(view, s).Count));
             double allFollow = 1;
             foreach (int seat in later)
             {

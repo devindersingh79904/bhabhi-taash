@@ -193,13 +193,13 @@ namespace Bhabhi.PlayTests
             Assert.That(Session.Engine.ActiveCount, Is.EqualTo(6), "nothing happens before confirming");
             _app.Back();
             Assert.That(_app.Root.Q("dialog"), Is.Null);
-            for (int left = 5; left > 2; left--)
+            for (int left = 5; left > 1; left--)
             {
                 Assert.That(Session.TakeFromLeft(), Is.EqualTo(MoveError.None));
                 yield return Until(() => Session.Phase == SessionPhase.HumanTurn);
             }
             yield return Until(() => _app.Root.Query(className: "hand-card").ToList().Count == Session.Engine.HandOf(0).Count);
-            Assert.That(Session.Engine.HandOf(0).Count, Is.GreaterThan(30));
+            Assert.That(Session.Engine.HandOf(0).Count, Is.GreaterThan(35));
             yield return Capture($"huge-hand-{width}");
         }
 
@@ -271,6 +271,7 @@ namespace Bhabhi.PlayTests
             _app.ShowHome();
             yield return Capture($"store-{kind}-1-home");
             _app.ShowSetup(true);
+            _app.Root.Query<TextField>().ToList()[1].value = "Meera";
             yield return Capture($"store-{kind}-2-setup");
             _app.ShowSettings();
             yield return Capture($"store-{kind}-7-settings");
@@ -306,6 +307,165 @@ namespace Bhabhi.PlayTests
             yield return Capture($"store-{kind}-5-pass");
         }
 
+        [UnityTest]
+        public IEnumerator HoldingTheLeftSeatOpensTheDialogAndLettingGoEarlyDoesNot()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", FirstSeedWhereHumanLeads(4));
+            VisualElement left = _app.Root.Query(className: "seat").ToList()[1];
+            foreach (System.Action cancel in new System.Action[] { () => Send<PointerUpEvent>(left), () => Send<PointerLeaveEvent>(left), () => Send<PointerCancelEvent>(left) })
+            {
+                Send<PointerDownEvent>(left);
+                yield return new WaitForSecondsRealtime(0.2f);
+                cancel();
+                yield return new WaitForSecondsRealtime(0.6f);
+                Assert.That(_app.Root.Q("dialog"), Is.Null);
+            }
+            Send<PointerDownEvent>(left);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(_app.Root.Q("dialog"), Is.Null, "too early");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.That(_app.Root.Q("dialog"), Is.Not.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator RestartGivesACleanMatchAndCountsOneConcede()
+        {
+            var ids = new HashSet<string>();
+            void Collect(string message, string stack, LogType type)
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(message, @"IST\] \[\w+\] \[([0-9a-f]{8})\]");
+                if (match.Success) ids.Add(match.Groups[1].Value);
+            }
+            Application.logMessageReceived += Collect;
+            try
+            {
+                yield return Launch(waitScale: 0.02f);
+                yield return StartGame("HBBB", FirstSeedWhereHumanLeads(4));
+                GameSession first = Session;
+                Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+                yield return Until(() => Session.Engine.WasteCount > 0);
+                _app.Back();
+                Click(Strings.Get("restart"));
+                Click(Strings.Get("leaveYes"));
+                Assert.That(Session, Is.Not.SameAs(first));
+                Assert.That(Session.Engine.Settings.DealerSeat, Is.EqualTo(first.Engine.Settings.DealerSeat));
+                Assert.That(Enumerable.Range(0, 4).Select(s => Session.Engine.HandOf(s).Count), Is.All.EqualTo(13));
+                Assert.That((Session.Engine.Trick.Count, Session.Engine.WasteCount, Session.Engine.TrickNumber), Is.EqualTo((0, 0, 1)));
+                Assert.That((_app.Data.Profile.GamesPlayed, _app.Data.Profile.Conceded), Is.EqualTo((1, 1)));
+                Assert.That(ids.Count, Is.EqualTo(2), "each match has its own log id");
+            }
+            finally
+            {
+                Application.logMessageReceived -= Collect;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PlayAgainPassesTheDealAndRestartKeepsIt([Values("playAgain", "restart")] string key)
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", 1);
+            GameSession finished = Session;
+            finished.Leave();
+            yield return Until(() => _app.CurrentScreen is ResultScreen);
+            var result = (ResultScreen)_app.CurrentScreen;
+            Click(Strings.Get(key));
+            Assert.That(Session, Is.Not.SameAs(finished));
+            int dealer = finished.Engine.Settings.DealerSeat;
+            Assert.That(Session.Engine.Settings.DealerSeat, Is.EqualTo(key == "restart" ? dealer : (dealer + 1) % 4));
+            result.Leave(() => Assert.Fail("a second tap must do nothing"));
+            Assert.That(_app.Data.Profile.GamesPlayed, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator ShortScreensKeepTheTrickClearWithAFullHand()
+        {
+            yield return Launch(360, 640, 0.02f);
+            _app.Data.Settings.ReduceMotion = true;
+            long seed = 0;
+            while (new MatchEngine(new MatchSettings(4), new SeededRandomSource(seed)).CurrentSeat != 1) seed++;
+            yield return StartGame("HBBB", seed);
+            Assert.That((Hand().Count, Session.Engine.Trick.Count), Is.EqualTo((13, 3)));
+            yield return Capture("full-hand-360");
+            AssertTrickClearsSeats();
+            Assert.That(_app.Root.Q<Label>(className: "mine").text, Does.EndWith(Strings.Get("cards", 13)));
+        }
+
+        [UnityTest]
+        public IEnumerator ABotWithTheProfileNameStaysABot()
+        {
+            yield return Launch(waitScale: 0.02f);
+            _app.StartMatch(Seats("BHHB").Skip(1).Prepend(SeatConfig.Computer(_app.PlayerName, BotLevel.Easy)).ToList());
+            Assert.That(Session.Seats[0].IsHuman, Is.False);
+            _app.Restart();
+            Assert.That(Session.Seats[0].IsHuman, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator MatchTimeStopsInThePauseMenu()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", FirstSeedWhereHumanLeads(4));
+            var game = (GameScreen)_app.CurrentScreen;
+            _app.Back();
+            System.TimeSpan paused = game.PlayedTime;
+            Assert.That(paused, Is.GreaterThan(System.TimeSpan.Zero));
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(game.PlayedTime, Is.EqualTo(paused));
+            _app.Back();
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(game.PlayedTime, Is.GreaterThan(paused));
+        }
+
+        [UnityTest]
+        public IEnumerator DefaultNameFollowsTheLanguage()
+        {
+            yield return Launch(waitScale: 0.02f);
+            _app.Data.Settings.Language = Language.Hindi;
+            _app.SettingsChanged();
+            string hindi = _app.PlayerName;
+            _app.ShowScore();
+            yield return null;
+            var field = _app.Root.Q<TextField>();
+            field.Focus();
+            yield return null;
+            _app.Data.Profile.Name = "Old";
+            field.value = hindi + " ";
+            field.Blur();
+            yield return null;
+            Assert.That(_app.Data.Profile.Name, Is.EqualTo(PlayerProfile.DefaultName));
+            _app.StartMatch(Seats("HBBB").Skip(1).Prepend(SeatConfig.Human(hindi)).ToList());
+            _app.Data.Settings.Language = Language.English;
+            _app.SettingsChanged();
+            _app.Restart();
+            Assert.That(Session.Seats[0].Name, Is.EqualTo("Player").And.Not.EqualTo(hindi));
+        }
+
+        [UnityTest]
+        public IEnumerator RulesCanBeReadDuringAMatch()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", 3);
+            GameSession session = Session;
+            _app.Back();
+            Click(Strings.Get("rules"));
+            yield return Capture("pause-rules");
+            Assert.That(_app.Root.Query<Label>().Where(l => l.text == Strings.Get("r3b")).First(), Is.Not.Null);
+            _app.Back();
+            Assert.That(_app.Root.Q("dialog"), Is.Null);
+            _app.Back();
+            Assert.That(Session, Is.SameAs(session));
+            Assert.That(session.Engine.IsOver, Is.False);
+        }
+
+        private static void Send<T>(VisualElement target) where T : PointerEventBase<T>, new()
+        {
+            using T e = PointerEventBase<T>.GetPooled();
+            e.target = target;
+            target.SendEvent(e);
+        }
+
         private void AssertTrickClearsSeats()
         {
             List<VisualElement> seats = _app.Root.Query(className: "seat").Where(s => s.resolvedStyle.display != DisplayStyle.None).ToList();
@@ -335,7 +495,7 @@ namespace Bhabhi.PlayTests
         public IEnumerator LeavingAfterEscapingKeepsTheWin()
         {
             yield return Launch(waitScale: 0.02f);
-            yield return StartGame("HBBBBB", 11);
+            yield return StartGame("HBBBBB", SeedWithTheQuickestEscape());
             float end = Time.realtimeSinceStartup + 40;
             while (Session.Engine.IsActive(0))
             {
@@ -364,7 +524,7 @@ namespace Bhabhi.PlayTests
             Assert.That(play.enabledSelf, Is.False);
             ((GameScreen)_app.CurrentScreen).AskTake(2);
             Label hint = _app.Root.Q<Label>(className: "hint");
-            Assert.That(hint.text, Is.EqualTo(Strings.Get("errTurn")));
+            Assert.That(hint.text, Is.EqualTo(Strings.Get("errLeft")));
             yield return Until(() => hint.text == Strings.Get("leadAce"), 4);
         }
 
@@ -381,9 +541,32 @@ namespace Bhabhi.PlayTests
         {
             Button button = _app.Root.Query<Button>().Where(b => b.text == text).Last();
             Assert.That(button, Is.Not.Null, text);
+            Press(button);
+        }
+
+        private static void Press(Button button)
+        {
             using var submit = NavigationSubmitEvent.GetPooled();
             submit.target = button;
             button.SendEvent(submit);
+        }
+
+        /// <summary>Plays matches without the screen to find one where seat 0 is safe early, which keeps the test short.</summary>
+        private static long SeedWithTheQuickestEscape()
+        {
+            (long seed, int tricks) best = (0, int.MaxValue);
+            for (long seed = 0; seed < 200; seed++)
+            {
+                using var session = new GameSession(new MatchSettings(6), Seats("HBBBBB"), new SeededRandomSource(seed));
+                while (session.Phase != SessionPhase.Over && session.Engine.IsActive(0))
+                {
+                    if (session.Phase == SessionPhase.Replaying) session.TryNextEvent(out _);
+                    else if (session.Phase == SessionPhase.HumanTurn) session.PlayCard(session.Engine.LegalCards(0)[0]);
+                    else session.PlayBotTurn();
+                }
+                if (!session.Engine.IsOver && session.Engine.TrickNumber < best.tricks) best = (seed, session.Engine.TrickNumber);
+            }
+            return best.seed;
         }
 
         private static long FirstSeedWhereHumanLeads(int players)

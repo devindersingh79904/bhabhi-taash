@@ -41,6 +41,7 @@ namespace Bhabhi.UI
         private AppScreen _screen;
         private IReadOnlyList<SeatConfig> _seats;
         private int _dealer;
+        private bool _firstSeatIsProfile;
         private Rect _lastSafeArea;
         private Vector2Int _lastSize;
 
@@ -59,6 +60,9 @@ namespace Bhabhi.UI
         internal int DefaultPlayers => _config.DefaultPlayers;
         internal AppScreen CurrentScreen => _screen;
         internal VisualElement Root => _root;
+
+        /// <summary>The profile name, translated while the player has not chosen one.</summary>
+        internal string PlayerName => Data.Profile.Name == PlayerProfile.DefaultName ? Strings.Get("defaultName") : Data.Profile.Name;
 
         internal static int AvatarColourCount => AvatarColours.Length;
 
@@ -97,6 +101,7 @@ namespace Bhabhi.UI
 
         private void Update()
         {
+            _screen.Tick(Mathf.Min(Time.unscaledDeltaTime, Time.maximumDeltaTime));
             if (Input.GetKeyDown(KeyCode.Escape)) Back();
             if (Screen.safeArea != _lastSafeArea || _lastSize != new Vector2Int(Screen.width, Screen.height)) FitScreen();
         }
@@ -160,6 +165,7 @@ namespace Bhabhi.UI
         public void StartMatch(IReadOnlyList<SeatConfig> seats)
         {
             _seats = seats;
+            _firstSeatIsProfile = seats[0].IsHuman && seats[0].Name == PlayerName;
             IRandomSource rng = _config.CreateRandom();
             _dealer = rng.NextNonNegativeBelow(seats.Count);
             StartRound(rng);
@@ -172,13 +178,19 @@ namespace Bhabhi.UI
             StartRound(_config.CreateRandom());
         }
 
+        /// <summary>Same players and dealer, freshly shuffled.</summary>
+        public void Restart() => StartRound(_config.CreateRandom());
+
         internal void StartRound(IRandomSource rng, IReadOnlyList<SeatConfig> seats = null)
         {
             if (seats != null)
             {
                 _seats = seats;
                 _dealer = 0;
+                _firstSeatIsProfile = false;
             }
+            // The default name follows the language, which can change between rounds.
+            if (_firstSeatIsProfile) _seats = _seats.Skip(1).Prepend(SeatConfig.Human(PlayerName)).ToList();
             var log = new UnityLogger(_config, Guid.NewGuid().ToString("N").Substring(0, 8));
             var session = new GameSession(Data.Settings.ToMatchSettings(_seats.Count, _dealer), _seats, rng, log);
             SetSecure(session.IsPassAndPlay);
@@ -283,6 +295,9 @@ namespace Bhabhi.UI
 
         /// <summary>The app lost focus or was sent to the background.</summary>
         public virtual void OnHidden() { }
+
+        /// <summary>Called every frame with the time since the last one, capped so time in the background is not counted.</summary>
+        public virtual void Tick(float seconds) { }
 
         public virtual void Dispose() { }
 

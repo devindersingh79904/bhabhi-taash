@@ -36,7 +36,6 @@ namespace Bhabhi.UI.Screens
         private readonly SeatView[] _seatViews;
         private readonly List<(int seat, CardView view)> _trick = new List<(int, CardView)>();
         private readonly List<CardView> _handViews = new List<CardView>();
-        private readonly float _startedAt = Time.realtimeSinceStartup;
 
         private VisualElement _screen;
         private VisualElement _table;
@@ -52,6 +51,8 @@ namespace Bhabhi.UI.Screens
         private Button _take;
         private Coroutine _loop;
         private CardView _selected;
+        private Label _mine;
+        private float _playedSeconds;
         private int _viewer;
         private int _wasteCount;
         private bool _finished;
@@ -78,6 +79,7 @@ namespace Bhabhi.UI.Screens
             _status = Ui.Text(string.Empty, "heading grow center");
             _hint = Ui.Text(string.Empty, "hint body");
             _waste = Ui.Text(string.Empty, "waste");
+            _mine = Ui.Text(string.Empty, "header-spacer caption center mine");
             _table = Ui.Box("table", new TableFelt(App), _waste);
             _table.RegisterCallback<GeometryChangedEvent>(_ => PlaceSeats());
             for (int i = 0; i < _seatViews.Length; i++)
@@ -97,7 +99,7 @@ namespace Bhabhi.UI.Screens
             _hand.RegisterCallback<GeometryChangedEvent>(e => { if (!Mathf.Approximately(e.oldRect.width, e.newRect.width)) RefreshHand(); });
 
             _screen = Ui.Box("screen game",
-                Ui.Box("game-bar", Ui.Button(T("menu"), "btn-small", OnBack), _status, Ui.Box("header-spacer")),
+                Ui.Box("game-bar", Ui.Button(T("menu"), "btn-small", OnBack), _status, _mine),
                 _table, _hint, _actions, _chips, _hand);
             RefreshSeats();
             RefreshTurn();
@@ -119,6 +121,13 @@ namespace Bhabhi.UI.Screens
             if (_session.VisibleSeat >= 0) return;
             if (_pauseMenu == null) App.Root.Q("dialog")?.RemoveFromHierarchy();
             RefreshHand();
+        }
+
+        internal TimeSpan PlayedTime => TimeSpan.FromSeconds(_playedSeconds);
+
+        public override void Tick(float seconds)
+        {
+            if (!_finished && !Paused) _playedSeconds += seconds;
         }
 
         public override void Dispose()
@@ -159,7 +168,7 @@ namespace Bhabhi.UI.Screens
                     case SessionPhase.Over:
                         _finished = true;
                         yield return Wait(0.6f);
-                        App.FinishMatch(_session, TimeSpan.FromSeconds(Time.realtimeSinceStartup - _startedAt));
+                        App.FinishMatch(_session, PlayedTime);
                         yield break;
                 }
             }
@@ -371,6 +380,7 @@ namespace Bhabhi.UI.Screens
                 _seatViews[i].style.display = i == _viewer && !Table.ShowsViewer ? DisplayStyle.None : DisplayStyle.Flex;
             }
             foreach ((int seat, CardView view) in _trick) PutCard(view, TrickPoint(seat));
+            ShowMyStatus();
         }
 
         // ---- State to view ----
@@ -378,9 +388,15 @@ namespace Bhabhi.UI.Screens
         private void RefreshSeats()
         {
             for (int i = 0; i < _seatViews.Length; i++)
-                _seatViews[i].Show(_safeRank[i] > 0 ? T("safe", _safeRank[i]) : T("cards", _counts[i]), _safeRank[i] > 0);
+                _seatViews[i].Show(SeatInfo(i), _safeRank[i] > 0);
             _waste.text = T("waste", _wasteCount);
+            ShowMyStatus();
         }
+
+        private string SeatInfo(int seat) => _safeRank[seat] > 0 ? T("safe", _safeRank[seat]) : T("cards", _counts[seat]);
+
+        /// <summary>On short tables the viewer has no seat, so the top bar shows what it would say.</summary>
+        private void ShowMyStatus() => _mine.text = Table.ShowsViewer ? string.Empty : _session.Seats[_viewer].Name + "\n" + SeatInfo(_viewer);
 
         private void RefreshTurn()
         {
@@ -539,11 +555,21 @@ namespace Bhabhi.UI.Screens
                 Ui.Header(T("back"), T("menu"), ClosePauseMenu),
                 Ui.Scroll(SettingsScreen.Content(App, () => { _pauseMenu.RemoveFromHierarchy(); OpenPauseMenu(); })),
                 Ui.Box("pills",
-                    Ui.Button(T("restart"), "pill btn-secondary", () => ConfirmLeave(App.PlayAgain)),
+                    Ui.Button(T("rules"), "pill btn-secondary", ShowRules),
+                    Ui.Button(T("restart"), "pill btn-secondary", () => ConfirmLeave(App.Restart)),
                     Ui.Button(T("home"), "pill btn-danger", () => ConfirmLeave(App.ShowHome))));
-            _pauseMenu.style.alignItems = Align.Stretch;
-            _pauseMenu.style.paddingLeft = _pauseMenu.style.paddingRight = _pauseMenu.style.paddingTop = _pauseMenu.style.paddingBottom = 16;
+            _pauseMenu.AddToClassList("sheet");
             _screen.Add(_pauseMenu);
+        }
+
+        /// <summary>Named as a dialog so the back button closes it and returns to the menu.</summary>
+        private void ShowRules()
+        {
+            VisualElement sheet = Ui.Box("overlay shield sheet");
+            sheet.name = "dialog";
+            sheet.Add(Ui.Header(T("back"), T("rules"), sheet.RemoveFromHierarchy));
+            sheet.Add(RulesScreen.Content());
+            _screen.Add(sheet);
         }
 
         private void ClosePauseMenu()
@@ -657,7 +683,8 @@ namespace Bhabhi.UI.Screens
             private const float Margin = 4;
             private const float MaxRadiusX = 230;
             private const float MaxRadiusY = 300;
-            private const float HiddenSeatOffset = 10;
+            private const float HiddenSeatOffset = 14;
+            private const float RimClearance = 3;
 
             private Oval(Vector2 centre, float radiusX, float radiusY, bool showsViewer)
             {
@@ -681,6 +708,14 @@ namespace Bhabhi.UI.Screens
                 ry = (height + HiddenSeatOffset - top) / 2;
                 return new Oval(new Vector2(width / 2, top + ry), rx, ry, false);
             }
+
+            /// <summary>The drawn felt, which stays above the hint text while seats and cards keep the full spacing.</summary>
+            public Oval Felt(float height)
+            {
+                float top = Centre.y - RadiusY;
+                float ry = (Mathf.Min(Centre.y + RadiusY, height - RimClearance) - top) / 2;
+                return new Oval(new Vector2(Centre.x, top + ry), RadiusX, ry, ShowsViewer);
+            }
         }
 
         private sealed class TableFelt : VisualElement
@@ -698,7 +733,7 @@ namespace Bhabhi.UI.Screens
 
             private void Draw(MeshGenerationContext context)
             {
-                Oval oval = Oval.For(contentRect.width, contentRect.height);
+                Oval oval = Oval.For(contentRect.width, contentRect.height).Felt(contentRect.height);
                 if (oval.RadiusX <= 0 || oval.RadiusY <= 0) return;
                 Painter2D p = context.painter2D;
                 p.fillColor = App.Felt(_app.Data.Settings.Theme);

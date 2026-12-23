@@ -100,7 +100,8 @@ namespace Bhabhi.Core.Session
         /// <summary>Why long-pressing <paramref name="targetSeat"/> is not allowed now, or None.</summary>
         public MoveError ValidateTakeTarget(int targetSeat)
         {
-            if (Phase != SessionPhase.HumanTurn || targetSeat != Engine.NextActive(Engine.CurrentSeat)) return MoveError.NotYourTurn;
+            if (Phase != SessionPhase.HumanTurn) return MoveError.NotYourTurn;
+            if (targetSeat != Engine.NextActive(Engine.CurrentSeat)) return MoveError.NotLeftNeighbour;
             return Engine.ValidateTakeFromLeft(Engine.CurrentSeat);
         }
 

@@ -13,6 +13,7 @@ namespace Bhabhi.Core.Config
     {
         public string PackageId { get; private set; } = "com.devinderpanesar.bhabhi";
         public int MinSdk { get; private set; } = 26;
+        public int VersionCode { get; private set; } = 1;
         public LogLevel LogLevel { get; private set; } = LogLevel.INFO;
         public bool LogCorrelationId { get; private set; } = true;
         public bool SeededRng { get; private set; }
@@ -37,6 +38,7 @@ namespace Bhabhi.Core.Config
             var config = new AppConfig();
             if (Get("PACKAGE_ID").Contains(".")) config.PackageId = Get("PACKAGE_ID");
             if (TryInt("MIN_SDK", out int sdk) && sdk >= config.MinSdk) config.MinSdk = sdk;
+            if (TryInt("VERSION_CODE", out int version) && version > 0) config.VersionCode = version;
             if (Enum.TryParse(Get("LOG_LEVEL"), true, out LogLevel level) && Enum.IsDefined(typeof(LogLevel), level)) config.LogLevel = level;
             if (bool.TryParse(Get("LOG_CORRELATION_ID"), out bool correlate)) config.LogCorrelationId = correlate;
             config.SeededRng = Get("RNG_MODE").Equals("seed", StringComparison.OrdinalIgnoreCase);
