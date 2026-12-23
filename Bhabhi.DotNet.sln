@@ -11,6 +11,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{FF9FB2F8
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bhabhi.Core.Tests", "tests\Bhabhi.Core.Tests\Bhabhi.Core.Tests.csproj", "{34C00882-0064-4F0F-A487-8E0252ABD17F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bhabhi.Persistence", "src\Bhabhi.Persistence\Bhabhi.Persistence.csproj", "{4D6D35E4-DBE7-4E56-BD1E-779F4B2E270A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -28,9 +30,14 @@ Global
 		{34C00882-0064-4F0F-A487-8E0252ABD17F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{34C00882-0064-4F0F-A487-8E0252ABD17F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{34C00882-0064-4F0F-A487-8E0252ABD17F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4D6D35E4-DBE7-4E56-BD1E-779F4B2E270A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4D6D35E4-DBE7-4E56-BD1E-779F4B2E270A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4D6D35E4-DBE7-4E56-BD1E-779F4B2E270A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4D6D35E4-DBE7-4E56-BD1E-779F4B2E270A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{75407387-7770-4AFE-846B-B6B5C9CF11D6} = {495679EF-D424-4CAA-82F2-5032464C5781}
 		{34C00882-0064-4F0F-A487-8E0252ABD17F} = {FF9FB2F8-BC7D-433D-A270-8C11B0C1F581}
+		{4D6D35E4-DBE7-4E56-BD1E-779F4B2E270A} = {495679EF-D424-4CAA-82F2-5032464C5781}
 	EndGlobalSection
 EndGlobal

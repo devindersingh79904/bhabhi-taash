@@ -30,3 +30,17 @@ Thumbs.db
 
 # Playwright MCP browser logs
 /.playwright-mcp/
+
+# Unity builds and generated solutions
+/[Bb]uilds/
+/*.apk
+/*.aab
+/*.keystore
+/*.slnx
+/[Bb]habhi.sln
+/Assembly-CSharp*.csproj
+/Bhabhi.*.csproj
+/Unity.*.csproj
+
+# Local developer settings
+/.env

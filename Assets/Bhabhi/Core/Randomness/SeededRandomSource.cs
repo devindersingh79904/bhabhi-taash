@@ -7,9 +7,8 @@ namespace Bhabhi.Core.Randomness
     /// per architecture.md §7 ("Deterministic seeded RNG injection makes any failing sim
     /// reproducible from a single seed value logged alongside corr-id context").
     /// NOT cryptographically secure on purpose; use <see cref="SecureRandomSource"/> for real games.
-    /// Uniformity note: extraction uses the multiply-shift method ((x·m)>>64), whose relative
-    /// bias stays below 2^-58 for our ranges (exclusiveMax ≤ 52) — far under any test tolerance
-    /// and irrelevant to gameplay fairness at this scale.
+    /// Uniformity note: multiply-shift over the top 32 bits ((hi32·m)>>32); bias is below 2^-26
+    /// for exclusiveMax ≤ 52. The product fits in 64 bits, so no 128-bit arithmetic is needed.
     /// </summary>
     public sealed class SeededRandomSource : IRandomSource
     {
@@ -28,19 +27,21 @@ namespace Bhabhi.Core.Randomness
 
         private static ulong SplitMix64Next(ref ulong state)
         {
-            state += GoldenGamma;
-            ulong z = state;
-            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-            return z ^ (z >> 31);
+            unchecked
+            {
+                state += GoldenGamma;
+                ulong z = state;
+                z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+                z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+                return z ^ (z >> 31);
+            }
         }
 
         public int NextNonNegativeBelow(int exclusiveMax)
         {
             if (exclusiveMax <= 0) throw new ArgumentOutOfRangeException(nameof(exclusiveMax), "must be > 0");
             ulong x = SplitMix64Next(ref _state);
-            uint v = (uint)((x * (ulong)exclusiveMax) >> 64);
-            return checked((int)v);
+            return (int)(((x >> 32) * (ulong)exclusiveMax) >> 32);
         }
     }
 }

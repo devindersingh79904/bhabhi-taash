@@ -81,7 +81,7 @@
   - Full-screen **Privacy Interstitial** between human turns, auto-skip for escaped humans and when `≤1` active human remains.
   - Mask hands immediately on both `OnApplicationPause(true)` and `OnApplicationFocus(false)`, plus `FLAG_SECURE` / `Activity.setRecentsScreenshotEnabled(false)` (API 33+) so hands never leak in Android Recents.
 - **Bot AI, Accessibility & Unity Performance**:
-  - **Easy**: random legal. **Medium**: sheds high cards/singletons, ducks under leader, smart Thulla dump. **Hard**: tracks played/waste cards + opponent `voidSuits`, saves low card for waste-draw endgame.
+  - Easy, Medium and Hard behaviour is specified in game-rules.md §8.
   - `450–900ms` bot delay (`1x / 2x` speed), `1000–1400ms` trick/Thulla pause, preset **reaction-only emotes**.
   - Optional **4-color deck** (`♠ Black ♥ Red ♦ Blue ♣ Green`), `≥4.5:1` contrast, independent **SFX / Voice / Haptics** (`VibrationEffect` crisp clicks), Unity 6 **Advanced Text Generator** (or TMP SDF fallback + 35% string headroom) for Indic/RTL, split UGUI Canvases, disabled non-interactive `Raycast Target`s, pooled 52 cards, and zero `LayoutGroup` on animated hands.
 

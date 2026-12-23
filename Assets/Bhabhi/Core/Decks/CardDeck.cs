@@ -21,7 +21,7 @@ namespace Bhabhi.Core.Decks
             var materialized = new List<Card>(52);
             foreach (Card c in cards) materialized.Add(c);
             if (!AreAllUniqueStandard(materialized))
-                throw new Domain.InvalidPlayerCountException("deck must contain exactly the 52 unique standard card faces", materialized.Count);
+                throw new Domain.InvalidDeckException("deck must contain exactly the 52 unique standard card faces", materialized.Count);
             _cards = materialized.ToArray();
         }
 
@@ -36,7 +36,7 @@ namespace Bhabhi.Core.Decks
             var seen = new HashSet<Card>(52);
             foreach (Card c in cards)
             {
-                if (!seen.Add(c)) return false; // duplicate face present → invalid deck composition
+                if (!seen.Add(c) || !Enum.IsDefined(typeof(Suit), c.Suit) || !Enum.IsDefined(typeof(Rank), c.Rank)) return false;
             }
             return true;
         }

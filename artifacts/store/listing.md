@@ -1,0 +1,62 @@
+# Play Store submission (BHABI-15)
+
+## Main listing
+**App name** (max 30): Bhabhi: Thulla Card Game
+
+**Short description** (max 80): Offline Bhabhi / Thulla. Play smart bots or pass one phone around the family.
+
+**Full description** (max 4000):
+
+Bhabhi (also called Thulla or Getaway) is the card game every family argues about. Empty your hand before everyone else. The last player holding cards is the Bhabhi!
+
+PLAY YOUR WAY
+• Solo against 3 to 5 bots: Easy, Medium or Hard
+• Family and friends: 4 to 6 seats on one phone, any mix of people and bots
+• A privacy screen hides every hand while you pass the phone
+
+THE RULES YOU KNOW
+• The Ace of Spades opens the first trick
+• Follow suit if you can. If you can't, give a thulla!
+• Take all the cards from the player on your left before you lead
+• You can't escape by winning with your last card
+• House rules in Settings: first-trick thulla, strict Ace lead, last-card rule, take from left
+
+EASY TO USE
+• Hinglish, English and हिन्दी
+• Playable cards are highlighted, with a hint on every turn
+• Four-colour deck and reduced motion options
+• Three table themes, 1x and 2x speed
+
+NO CATCH
+• Fully offline, with no account
+• No ads and no purchases
+• No betting, coins or real money
+• Your scores stay on your phone
+
+**Category:** Card. **Tags:** Card, Offline, Casual.
+
+## Graphics
+| Item | File |
+|:--|:--|
+| Icon 512x512 | `Assets/Bhabhi/Icons/Icon.png` |
+| Feature graphic 1024x500 | `feature-graphic.png` |
+| Phone screenshots 1080x1920 | `screenshots/store-phone-*.png` |
+| Tablet screenshots 1600x2560 | `screenshots/store-tablet-*.png` |
+
+Regenerate screenshots with the play-mode test `StoreScreenshots`.
+
+## Content rating answers
+Category: Game. Violence, fear, sexual content, language, drugs: No. Gambling, simulated gambling or real-money play: **No** (no stakes, chips or coins). User interaction, location sharing, digital purchases: No.
+
+## Data safety answers
+Collects or shares user data: **No**. Name, scores and settings are stored only on the device. There is no network code, analytics or ad SDK. Before submitting, confirm in the release manifest that the INTERNET permission is absent.
+
+## Privacy policy
+Text: `docs/privacy-policy.md`. Google needs it at a public web address; this repository is private, so host it elsewhere.
+
+## Release checks
+- [ ] Android Build Support installed; `Bhabhi > Build Android App Bundle` succeeds
+- [ ] Signed with an upload key kept outside git
+- [ ] Target API 36, ARM64, native libraries aligned for 16 KB pages
+- [ ] Merged manifest has VIBRATE and not INTERNET
+- [ ] Smoke test on a phone: play, vibration, back button, pause and resume, recent-apps view hidden in family mode

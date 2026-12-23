@@ -1,0 +1,52 @@
+# UI Spec
+
+Tokens: [DESIGN.md](../DESIGN.md). Rules: [game-rules.md](game-rules.md). Reference size 390x884dp portrait; must also work at 360x640dp and on tablets.
+Images are in `artifacts/design/new/`. IDs are screens in Stitch project `1059993572687175109`.
+
+| Screen | Image | Stitch ID |
+|:--|:--|:--|
+| Home | `home.png` | `1ff273bacf0148eebe00282899be9fbe` |
+| Solo setup | `setup.png` | `78fb61a3715843549835f9bdf10860f9` |
+| Family setup | `family-setup.png` | `4cfacade041b449f8fc37caa5e93a46f` |
+| Game table | `game.png` | `1f4018ccb0b04315afb956934d562e3b` |
+| Take from left | `game-take-from-left-modal.png` | `9df372ca3309483eadbd497a33f07812` |
+| Privacy shield | `privacy-shield.png` | not in the Stitch project |
+| Result | `result.png` | `a32b49a656464bfc98e5d7994a372c85` |
+| Score / profile | `score.png` | `33f9f2dfca9048c69027a41b4ffb24ec` |
+| Settings | `settings.png` | `d6ea886b734747eb814d1b6e7a4b0c5e` |
+| Rules | `rules.png` | `7f007af5c3ff4fd18f0755adcdc9f063` |
+
+## Home
+Title, profile card (name, safe rate, points), Play Solo, Family / Friends, then Rules, Score, Settings.
+
+## Setup
+- Solo: 4/5/6 players, Easy/Medium/Hard, Start.
+- Family: 4/5/6 seats. **Each seat has a name field and a Human / Easy / Medium / Hard choice** (missing from the image, required by BHABI-11). At least 2 humans. Blank and duplicate names are resolved by `PlayerNames.Resolve`.
+
+## Game table
+- Seats sit on the oval, clockwise, local player at the bottom. The left neighbour is the next active seat clockwise.
+- The trick fans out around the centre and must not cover a seat or name. The waste pile sits in the top-right corner of the table area, outside the oval.
+- Hand sorted ♠ ♥ ♦ ♣, high to low. `HandLayout` uses one row when every card keeps a 48dp strip, otherwise two staggered rows, which scroll when too wide. Suit-jump chips show when it scrolls.
+- Tap selects, a second tap or Play confirms. Input is locked while events animate.
+- When the table is too short for a full oval, the local player's own seat is hidden to keep the trick clear of the seats.
+- Hint line above the hand: "Follow ♠", or "Void: any card is a thulla".
+- Long-press the left neighbour before leading, or press the "Take from left" button, opens the take-from-left dialog. Releasing early or dragging off cancels. An ineligible press shows the reason.
+- Banners: Thulla, SAFE #N. Bots show a reaction icon only.
+- Menu and Restart ask for confirmation and count as conceded.
+
+## Privacy shield
+Shown between two different human players, skipped when one human is left. Leaving the app hides a visible hand at once; the shield then shows before the next human can see cards. It shows the next player's name, the current trick and the waste count, and never a hand.
+
+## Result
+Outcome banner, everyone in finish order with points, the Bhabhi row in red, trick count, duration. Play Again, Home.
+
+## Score / profile
+Name, avatar, points, games, safe finishes, Bhabhi count, conceded, safe rate, streak, reset with confirmation.
+
+## Settings
+Language (Hinglish, English, हिन्दी), table theme, sound, vibration, show legal cards, trick 1 protected, strict A♠ lead, take from left, loser label (Bhabhi, Pabho, Donkey), four-colour deck, last-card rule (Waste draw / Neighbour draw / Free escape: three choices, not the toggle in the image), handedness (Play button side), reduce motion, speed 1x/2x. Changes apply at once and are saved. Rule changes apply from the next match.
+
+## Known faults in the images (do not copy)
+- `game.png`: hand unsorted, trick covers a seat, hint hidden behind a card.
+- `score.png`: exported with a white background; use the dark felt background.
+- `family-setup.png`: no Human / Bot choice.

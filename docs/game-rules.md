@@ -15,21 +15,25 @@
 
 - Opening lead: holder of `A♠` must lead Trick 1 (strict mode on by default per variant table §6; when off, `A♠` holder may open with any card).
 
-## 2. State Machine (FSM contract — mirrored in Bhabhi.Core & architecture.md)
-States: `Dealing → AwaitingInput → AnimatingCard → ResolvingTrick → PrivacyShield → GameOver`.
+## 2. State Machine
+`MatchEngine` is synchronous: each command (`Play`, `TakeFromLeft`, `Concede`) resolves completely, checks I1, then delivers its events in order.
+Core therefore has two states: awaiting input (`CurrentSeat`, with `AwaitingLead` before the first card of a trick) and over (`IsOver`).
 
-| Transition | Guard / trigger |
+The UI adds presentation states while it replays events, with input locked. `Dealing` is a short animation; the other states are `AnimatingCard`, `ResolvingTrick`, `PrivacyShield` and `GameOver`.
+
+| UI transition | Trigger |
 |:--|:--|
-| Dealing → AwaitingInput | deal complete; trick-1 opener determined (`A♠` rule if strict) |
-| AwaitingInput → AnimatingCard | legal move committed by human/bot/take-from-left; input rejected otherwise (I4) |
-| AnimatingCard → ResolvingTrick | animation done **or** first void/off-suit play lands (Thulla immediate stop) |
-| ResolvingTrick → AwaitingInput | next active seat clockwise (skip escaped); trick cleared to waste + power-leader set |
-| ResolvingTrick → PrivacyShield | family pass-and-play between humans; auto-skips for escaped players and when ≤1 active human remains |
-| PrivacyShield → AwaitingInput | human acknowledge / auto-skip condition met |
-| ResolvingTrick \| * → GameOver | termination satisfied (§5) |
-| GameOver → Dealing | UI-only restart; cancels tweens/coroutines, new correlation id (logging.md) |
+| Dealing → AwaitingInput | deal animation done; the A♠ holder is on turn |
+| AwaitingInput → AnimatingCard | a command returned `MoveError.None` |
+| AnimatingCard → ResolvingTrick | `TrickClean` or `Thulla` is next in the queue |
+| AnimatingCard, ResolvingTrick → AwaitingInput | the event queue is empty and no shield is needed |
+| any → PrivacyShield | the turn moves to a different human; skipped when one active human remains |
+| PrivacyShield → AwaitingInput | the named player confirms |
+| any → GameOver | `MatchEnded` |
+| GameOver → Dealing | restart: new engine, new correlation id, animations cancelled |
 
-Rules: no game-state mutation outside `AwaitingInput`; timers/input locked during `AnimatingCard`/`ResolvingTrick`; concede/restart/pause must cancel pending animations before reset. Take-from-Left is **not a state** — it is a guarded action evaluated while `state == AwaitingInput && awaiting lead`.
+A rejected command returns a `MoveError` and changes nothing. A command sent from inside an event listener returns `Busy`.
+Take-from-left is not a state; it is a command allowed only while `AwaitingLead`.
 
 ## 3. Valid Moves & Trick Resolution
 - **Lead phase**: leader plays any card; its suit becomes the **led suit**.
@@ -44,6 +48,9 @@ Setting `LastCardMode ∈ {WasteDraw, NeighborDraw, FreeEscape}` (research §2 r
 1. Draw 1 random card from the shuffled prior waste pile — **excluding the just-completed trick's cards**; then lead the drawn card (FreeEscape mode: skip draw, escape normally).
 2. **Empty-waste fallback** (prior waste empty after exclusion): `NeighborDraw`/default → draw 1 random card from immediate left active neighbor; if none available → player escapes and lead passes clockwise.
 
+3. The drawn card must be led, so take-from-left is not available on that lead.
+4. If every other player emptied on the same trick, the power holder is the Bhabhi, in every mode and at any player count.
+
 ### 4.2 Take-from-Left
 - Timing: **only while awaiting the lead** of any trick (never mid-trick), gated by setting (§6) + confirmation modal in UI.
 - Effect (atomic): taker receives **ALL** cards of the targeted left seat; that neighbor drops to 0 and is marked `SAFE #N` immediately at this instant.
@@ -51,9 +58,9 @@ Setting `LastCardMode ∈ {WasteDraw, NeighborDraw, FreeEscape}` (research §2 r
 - **2-player guard**: disabled or warned when exactly 2 active players remain (transferring the opponent's full hand = instant self-loss), then termination check runs immediately (`activePlayers.Count == 1`).
 
 ## 5. Escape Order, Points & Termination
-- Escape timing: evaluated **only** at trick resolution or take-from-left — never mid-trick. Reaching 0 cards without holding next lead ⇒ `SAFE #N`, N = finish order, assigned once and monotonically increasing (I8).
-- Points (ref-rules.png copy, ranks-based): **1st +3, 2nd +2, 3rd +1; loser −3**. Scoring beyond rank 3 is unspecified in source → see Open items Q2. Loser label default `Bhabhi`; **configurable** (`Pabho`/`Donkey`) per research §2 "Loser Title" toggle. Conceded games count as lost (copy line: Restart / beech me menu: Game lost (conceded) count hoga).
-- 2-player endgame fast-loss (Pagat, research §1.5): A leads final card, B follows lower same-suit with 0 left simultaneously → A loses immediately; if B still has cards after waste-drawn lead: B higher ⇒ A escapes/B is Bhabhi; B void (thulla) on that lead ⇒ A loses immediately (loop prevention).
+- Escape timing: evaluated **only** at trick resolution or take-from-left — never mid-trick. Reaching 0 cards without holding next lead ⇒ `SAFE #N`, N = finish order, assigned once and monotonically increasing (I8). Players who empty on the same trick are ranked clockwise from the power holder.
+- Points (ref-rules.png copy, ranks-based): **1st +3, 2nd +2, 3rd +1; loser −3**. Later ranks score 0. On a concede the conceding player is the loser and unfinished players score 0. Loser label default `Bhabhi`; **configurable** (`Pabho`/`Donkey`) per research §2 "Loser Title" toggle. Conceded games count as lost (copy line: Restart / beech me menu: Game lost (conceded) count hoga).
+- 2-player endgame fast-loss (Pagat, research §1.5): A leads final card, B follows lower same-suit with 0 left simultaneously → A loses immediately; if B still has cards after waste-drawn lead: B higher ⇒ A escapes/B is Bhabhi; B void (thulla) on that lead ⇒ A loses immediately (loop prevention). The thulla rule applies to any drawn lead, from waste or neighbour.
 - **Termination**: match ends when exactly one player still holds cards → that player is the loser/Bhabhi label. Headless sims additionally abort any match exceeding a cycle cap (>500 tricks) as a rule-regression failure (never valid under these rules).
 
 ## 6. Settings-Driven Variants & Decisions Per Toggle
@@ -78,10 +85,17 @@ Setting `LastCardMode ∈ {WasteDraw, NeighborDraw, FreeEscape}` (research §2 r
 6. **I6 Take-from-left legality window**: rejected unless awaiting-lead; transfer atomic; left neighbor marked SAFE immediately; guard fires when activePlayers == 2 before applying in strict builds.
 7. **I7 Last-card exclusion**: drawn card never taken from just-completed trick's cards; fallback chain honored exactly as §4.1 with logged decision reason.
 8. **I8 Escape monotonically increasing ranks**; points assigned once per player per match end.
-9. **I9 FSM edge validity**: only listed transitions occur; mutations outside AwaitingInput throw (dev/test builds) or are dropped+WARN (release).
+9. **I9 Settled state**: listeners only ever see a finished command; commands from inside a listener are rejected as `Busy`; a throwing listener cannot damage the match.
 10. **I10 Bounded termination**: sims cap tricks >500 and fail the run; production matches must reach GameOver deterministically under default settings for all N∈{4,5,6}.
 
 ## Open Items (flagged contradictions/ambiguities — pending product decisions)
-- Q3 Trick-1 × last-card interaction unspecified in research (does a final-card clean win during protected trick 1 trigger draw?). Proposal: treat uniformly via §4.1 after deciding.
-- Q2 Rank scoring beyond rank 3 undefined by ref copy. MVP proposal: `+0`.
+- Q3 closed: every hand has at least 8 cards on trick 1, so a last-card win cannot happen there.
+- Q2 closed: ranks beyond 3 score 0.
 - Q4 research §2 "Match Format" cell lists two bold defaults ("Single Round + Letters Match") without picking one.
+
+## 8. Bots
+Bots see their own hand and public information only (`BotView`, `BotMemory`), and never use take-from-left.
+- **Easy**: random legal card; while others can still act, picks two at random and plays the lower.
+- **Medium**: leads its lowest card, ducks just under the best card, and sheds its highest card when discarding, last to act, or on protected trick 1.
+- **Hard**: counts discards, voids and picked-up cards, and weighs the risk of a pickup against shedding a high card.
+- Delay: 450-900 ms; 250 ms with one legal card (deliberately prompt); 200 ms once all humans are safe; halved at 2x speed.

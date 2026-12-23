@@ -4,7 +4,7 @@ namespace Bhabhi.Core.Cards
     /// Card rank encoded with its game value: Ace is HIGH (=14), down to Two (=2).
     /// This matches docs/game-rules.md §1 "Rank high→low: A K Q J 10 9 8 7 6 5 4 3 2" —
     /// an Ace-high ordering; numeric value of a Rank is therefore directly comparable and
-    /// usable for trick resolution later (BHABI-7) without conversion helpers.
+    /// usable for trick resolution without conversion helpers.
     /// </summary>
     public enum Rank
     {

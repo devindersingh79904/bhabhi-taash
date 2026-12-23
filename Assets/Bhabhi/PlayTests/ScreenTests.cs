@@ -1,0 +1,395 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Bhabhi.Core.Bots;
+using Bhabhi.Core.Cards;
+using Bhabhi.Core.Engine;
+using Bhabhi.Core.Profile;
+using Bhabhi.Core.Randomness;
+using Bhabhi.Core.Session;
+using Bhabhi.UI;
+using Bhabhi.UI.Screens;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace Bhabhi.PlayTests
+{
+    /// <summary>Drives the real screens and saves pictures to Builds/screens for visual review.</summary>
+    public sealed class ScreenTests
+    {
+        private const string OutputFolder = "Builds/screens";
+
+        private int _pixelScale = 2;
+        private App _app;
+        private RenderTexture _target;
+        private string _save;
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_app != null) Object.DestroyImmediate(_app.gameObject);
+            App.CaptureTarget = null;
+            App.SavePathOverride = null;
+            App.WaitScale = 1;
+            _pixelScale = 2;
+            if (_target != null) Object.DestroyImmediate(_target);
+            foreach (string suffix in new[] { "", ".bak", ".bad", ".tmp" }) File.Delete(_save + suffix);
+        }
+
+        private IEnumerator Launch(int width = 390, int height = 844, float waitScale = 1)
+        {
+            _save = Path.Combine(Application.temporaryCachePath, Path.GetRandomFileName());
+            _target = new RenderTexture(width * _pixelScale, height * _pixelScale, 24);
+            App.SavePathOverride = _save;
+            App.CaptureTarget = _target;
+            App.WaitScale = waitScale;
+            _app = new GameObject("App").AddComponent<App>();
+            _app.SetScale(App.ScaleFor(width * _pixelScale, height * _pixelScale, 160 * _pixelScale));
+            _app.Data.Settings.SeenIntro = true;
+            _app.Data.Settings.Sound = false;
+            _app.ApplySettings();
+            yield return Frames(3);
+        }
+
+        private static IEnumerator Frames(int count)
+        {
+            for (int i = 0; i < count; i++) yield return null;
+        }
+
+        private IEnumerator Capture(string name)
+        {
+            yield return new WaitForSecondsRealtime(0.2f);
+            AssertTextFits(name);
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = _target;
+            var image = new Texture2D(_target.width, _target.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, _target.width, _target.height), 0, 0);
+            RenderTexture.active = previous;
+            Directory.CreateDirectory(OutputFolder);
+            File.WriteAllBytes($"{OutputFolder}/{name}.png", image.EncodeToPNG());
+            Object.DestroyImmediate(image);
+        }
+
+        private void AssertTextFits(string screen)
+        {
+            foreach (TextElement text in _app.Root.Query<TextElement>().ToList())
+            {
+                if (string.IsNullOrEmpty(text.text) || text.resolvedStyle.display == DisplayStyle.None || text.contentRect.width <= 0) continue;
+                if (text.resolvedStyle.whiteSpace == WhiteSpace.Normal || text.resolvedStyle.textOverflow == TextOverflow.Ellipsis) continue;
+                float needed = text.MeasureTextSize(text.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+                Assert.That(needed, Is.LessThanOrEqualTo(text.contentRect.width + 1.5f), $"'{text.text}' is cut off on {screen}");
+            }
+        }
+
+        private static List<SeatConfig> Seats(string kinds) =>
+            kinds.Select((k, i) => k == 'H' ? SeatConfig.Human("Player " + (i + 1)) : SeatConfig.Computer(new[] { "You", "Priya", "Ravi", "Kavita", "Arjun", "Simran" }[i], BotLevel.Medium)).ToList();
+
+        private IEnumerator Until(System.Func<bool> done, float seconds = 20)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (!done())
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(end), "timed out");
+                yield return null;
+            }
+        }
+
+        private IEnumerator StartGame(string kinds, long seed)
+        {
+            _app.StartRound(new SeededRandomSource(seed), Seats(kinds));
+            GameScreen game = (GameScreen)_app.CurrentScreen;
+            game.AskTake(1);
+            Assert.That(_app.Root.Q("dialog"), Is.Null, "input is locked while dealing");
+            yield return Until(() => !game.IsDealing && (Session.Phase == SessionPhase.HumanTurn || Session.Phase == SessionPhase.PrivacyShield));
+        }
+
+        private GameSession Session => ((GameScreen)_app.CurrentScreen).Session;
+
+        [UnityTest]
+        public IEnumerator MenusFitInEveryLanguage([Values(Language.Hinglish, Language.English, Language.Hindi)] Language language, [Values(360, 390)] int width)
+        {
+            yield return Launch(width, width == 360 ? 640 : 844);
+            _app.Data.Settings.Language = language;
+            _app.ApplySettings();
+            var screens = new (string, System.Action)[]
+            {
+                ("home", _app.ShowHome), ("intro", _app.ShowIntro), ("solo", () => _app.ShowSetup(false)), ("family", () => _app.ShowSetup(true)),
+                ("rules", _app.ShowRules), ("score", _app.ShowScore), ("settings", _app.ShowSettings),
+            };
+            foreach ((string name, System.Action show) in screens)
+            {
+                show();
+                yield return Capture($"{name}-{language}-{width}");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SoloMatchPlaysToTheResult([Values(4, 5, 6)] int players, [Values(360, 390)] int width)
+        {
+            yield return Launch(width, width == 360 ? 640 : 844, 0.02f);
+            _app.Data.Settings.ReduceMotion = true;
+            yield return StartGame("H" + new string('B', players - 1), 11);
+            bool captured = false;
+            float end = Time.realtimeSinceStartup + 60;
+            while (_app.CurrentScreen is GameScreen)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(end), "match did not finish");
+                if (Session.Phase == SessionPhase.HumanTurn)
+                {
+                    if (!captured && Session.Engine.Trick.Count >= players / 2)
+                    {
+                        captured = true;
+                        yield return Capture($"game-{players}p-{width}");
+                        AssertTrickClearsSeats();
+                    }
+                    Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+                }
+                yield return null;
+            }
+            Assert.That(captured, Is.True);
+            Assert.That(_app.CurrentScreen, Is.InstanceOf<ResultScreen>());
+            Assert.That(_app.Data.Profile.GamesPlayed, Is.EqualTo(1));
+            yield return Capture($"result-{players}p");
+            _app.ShowScore();
+            yield return Capture($"score-after-{players}p");
+        }
+
+        [UnityTest]
+        public IEnumerator SharedPhoneHidesEveryHandUntilConfirmed()
+        {
+            yield return Launch();
+            yield return StartGame("HHBB", 5);
+            Assert.That(Hand(), Is.Empty);
+            yield return Until(() => _app.Root.Q("shield") != null);
+            Assert.That(_app.Root.Query(className: "hand-card").ToList(), Is.Empty);
+            Session.ConfirmShield();
+            yield return Until(() => _app.Root.Query(className: "hand-card").ToList().Count == 13);
+            Assert.That(_app.Root.Q("shield"), Is.Null);
+            Session.PlayCard(Session.Engine.LegalCards(Session.Engine.CurrentSeat)[0]);
+            yield return Until(() => _app.Root.Q("shield") != null);
+            Assert.That(_app.Root.Query(className: "recap-card").ToList().Count, Is.EqualTo(Session.Engine.Trick.Count).And.GreaterThan(0));
+            yield return Capture("shield");
+            Session.ConfirmShield();
+            yield return Until(() => Hand().Count > 0);
+            _app.CurrentScreen.OnHidden();
+            yield return Until(() => _app.Root.Q("shield") != null);
+            Assert.That(_app.Root.Query(className: "hand-card").ToList(), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator TakingFromLeftNeedsConfirmationAndHugeHandsStayUsable([Values(360, 390)] int width)
+        {
+            yield return Launch(width, width == 360 ? 640 : 844, 0.02f);
+            yield return StartGame("HBBBBB", FirstSeedWhereHumanLeads(6));
+            var game = (GameScreen)_app.CurrentScreen;
+            yield return Capture($"game-start-{width}");
+            game.AskTake(2);
+            Assert.That(_app.Root.Q("dialog"), Is.Null, "only the left neighbour can be taken");
+            game.AskTake(1);
+            yield return Capture($"take-{width}");
+            Assert.That(Session.Engine.ActiveCount, Is.EqualTo(6), "nothing happens before confirming");
+            _app.Back();
+            Assert.That(_app.Root.Q("dialog"), Is.Null);
+            for (int left = 5; left > 2; left--)
+            {
+                Assert.That(Session.TakeFromLeft(), Is.EqualTo(MoveError.None));
+                yield return Until(() => Session.Phase == SessionPhase.HumanTurn);
+            }
+            yield return Until(() => _app.Root.Query(className: "hand-card").ToList().Count == Session.Engine.HandOf(0).Count);
+            Assert.That(Session.Engine.HandOf(0).Count, Is.GreaterThan(30));
+            yield return Capture($"huge-hand-{width}");
+        }
+
+        [UnityTest]
+        public IEnumerator PauseMenuKeepsTheMatchAndLeavingCountsOnce()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", 3);
+            GameSession session = Session;
+            _app.Back();
+            yield return Capture("pause");
+            _app.Data.Settings.Language = Language.Hindi;
+            _app.SettingsChanged();
+            _app.Back();
+            Assert.That(Session, Is.SameAs(session));
+            yield return Capture("game-hindi");
+            _app.Back();
+            yield return null;
+            Click(Strings.Get("home"));
+            yield return null;
+            Click(Strings.Get("leaveYes"));
+            yield return null;
+            Assert.That(_app.CurrentScreen, Is.InstanceOf<HomeScreen>());
+            Assert.That((_app.Data.Profile.GamesPlayed, _app.Data.Profile.Conceded), Is.EqualTo((1, 1)));
+        }
+
+        [UnityTest]
+        public IEnumerator TappingSelectsThenPlaysAndIllegalTapsExplain()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", FirstSeedWhereHumanLeads(4));
+            yield return Until(() => Hand().Count == 13);
+            VisualElement ace = Hand()[0];
+            VisualElement illegal = Hand()[12];
+            Tap(illegal);
+            Assert.That(ace.parent.Query(className: "hand-card-on").ToList(), Is.Empty);
+            Assert.That(_app.Root.Q<Label>(className: "hint").text, Is.EqualTo(Strings.Get("leadAce")));
+            Assert.That(Session.Engine.HandOf(0).Count, Is.EqualTo(13));
+            Tap(ace);
+            Assert.That(ace.ClassListContains("hand-card-on"), Is.True, "first tap only selects");
+            Assert.That(Session.Engine.HandOf(0).Count, Is.EqualTo(13));
+            Tap(ace);
+            Assert.That(Session.Engine.HandOf(0).Count, Is.EqualTo(12), "second tap plays");
+        }
+
+        [UnityTest]
+        public IEnumerator ThullaIsShown([Values(390, 800)] int width)
+        {
+            yield return Launch(width, width == 800 ? 1280 : 844, 0.3f);
+            yield return StartGame("HBBBB", 2);
+            float end = Time.realtimeSinceStartup + 40;
+            while (_app.Root.Q(className: "banner-thulla") == null)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(end), "no thulla happened");
+                if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+                yield return null;
+            }
+            yield return Capture($"thulla-{width}");
+        }
+
+        /// <summary>Pictures for the Play listing: phone 1080x1920 and tablet 1600x2560. Run by name with -testFilter.</summary>
+        [UnityTest, Explicit]
+        public IEnumerator StoreScreenshots([Values(360, 800)] int width)
+        {
+            string kind = width == 360 ? "phone" : "tablet";
+            _pixelScale = width == 360 ? 3 : 2;
+            yield return Launch(width, width == 360 ? 640 : 1280, 0.3f);
+            _app.Data.Profile.Name = "Asha";
+            _app.ShowHome();
+            yield return Capture($"store-{kind}-1-home");
+            _app.ShowSetup(true);
+            yield return Capture($"store-{kind}-2-setup");
+            _app.ShowSettings();
+            yield return Capture($"store-{kind}-7-settings");
+            List<SeatConfig> seats = new[] { "Priya", "Ravi", "Kavita", "Arjun" }.Select(n => SeatConfig.Computer(n, BotLevel.Medium)).ToList();
+            seats.Insert(0, SeatConfig.Human("Asha"));
+            _app.StartRound(new SeededRandomSource(2), seats);
+            bool hand = false, thulla = false;
+            float end = Time.realtimeSinceStartup + 60;
+            while (_app.CurrentScreen is GameScreen)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(end));
+                if (!thulla && _app.Root.Q(className: "banner-thulla") != null)
+                {
+                    thulla = true;
+                    yield return Capture($"store-{kind}-4-thulla");
+                    App.WaitScale = 0.02f;
+                }
+                if (Session.Phase == SessionPhase.HumanTurn && Hand().Count > 0)
+                {
+                    if (!hand && Session.Engine.Trick.Count >= 1)
+                    {
+                        hand = true;
+                        yield return Capture($"store-{kind}-3-game");
+                    }
+                    Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+                }
+                yield return null;
+            }
+            yield return Capture($"store-{kind}-6-result");
+            seats[1] = SeatConfig.Human("Priya");
+            _app.StartRound(new SeededRandomSource(5), seats);
+            yield return Until(() => _app.Root.Q("shield") != null);
+            yield return Capture($"store-{kind}-5-pass");
+        }
+
+        private void AssertTrickClearsSeats()
+        {
+            List<VisualElement> seats = _app.Root.Query(className: "seat").Where(s => s.resolvedStyle.display != DisplayStyle.None).ToList();
+            foreach (VisualElement card in _app.Root.Query(className: "trick-card").ToList())
+                foreach (VisualElement seat in seats)
+                    Assert.That(card.worldBound.Overlaps(seat.worldBound), Is.False, $"{card.worldBound} covers {seat.worldBound}");
+        }
+
+        [UnityTest]
+        public IEnumerator LeavingTheAppHidesASharedHandDuringBotTurnsAndReplays([Values(SessionPhase.BotTurn, SessionPhase.Replaying)] SessionPhase phase)
+        {
+            yield return Launch();
+            yield return StartGame("HHBB", 5);
+            int shields = 0;
+            while (Session.Phase != phase || Hand().Count == 0)
+            {
+                Assert.That(++shields, Is.LessThan(5000));
+                if (Session.Phase == SessionPhase.PrivacyShield) Session.ConfirmShield();
+                else if (Session.Phase == SessionPhase.HumanTurn && Hand().Count > 0) Session.PlayCard(Session.Engine.LegalCards(Session.Engine.CurrentSeat)[0]);
+                if (Session.Phase != phase) yield return null;
+            }
+            _app.CurrentScreen.OnHidden();
+            Assert.That(Hand(), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator LeavingAfterEscapingKeepsTheWin()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBBBB", 11);
+            float end = Time.realtimeSinceStartup + 40;
+            while (Session.Engine.IsActive(0))
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(end));
+                if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+                if (Session.Engine.IsActive(0)) yield return null;
+            }
+            Assume.That(Session.Engine.IsOver, Is.False);
+            _app.Back();
+            Click(Strings.Get("home"));
+            Click(Strings.Get("leaveYes"));
+            Assert.That((_app.Data.Profile.GamesPlayed, _app.Data.Profile.Escapes, _app.Data.Profile.Conceded), Is.EqualTo((1, 1, 0)));
+        }
+
+        [UnityTest]
+        public IEnumerator ClosingTheMenuClearsTheSelectionAndTheHintComesBack()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", FirstSeedWhereHumanLeads(4));
+            yield return Until(() => Hand().Count == 13);
+            Button play = _app.Root.Q<Button>(className: "play");
+            Tap(Hand()[0]);
+            Assert.That(play.enabledSelf, Is.True);
+            _app.Back();
+            _app.Back();
+            Assert.That(play.enabledSelf, Is.False);
+            ((GameScreen)_app.CurrentScreen).AskTake(2);
+            Label hint = _app.Root.Q<Label>(className: "hint");
+            Assert.That(hint.text, Is.EqualTo(Strings.Get("errTurn")));
+            yield return Until(() => hint.text == Strings.Get("leadAce"), 4);
+        }
+
+        private List<VisualElement> Hand() => _app.Root.Query(className: "hand-card").ToList();
+
+        private static void Tap(VisualElement target)
+        {
+            using var click = ClickEvent.GetPooled();
+            click.target = target;
+            target.SendEvent(click);
+        }
+
+        private void Click(string text)
+        {
+            Button button = _app.Root.Query<Button>().Where(b => b.text == text).Last();
+            Assert.That(button, Is.Not.Null, text);
+            using var submit = NavigationSubmitEvent.GetPooled();
+            submit.target = button;
+            button.SendEvent(submit);
+        }
+
+        private static long FirstSeedWhereHumanLeads(int players)
+        {
+            for (long seed = 0; ; seed++)
+                if (new MatchEngine(new MatchSettings(players), new SeededRandomSource(seed)).CurrentSeat == 0) return seed;
+        }
+    }
+}

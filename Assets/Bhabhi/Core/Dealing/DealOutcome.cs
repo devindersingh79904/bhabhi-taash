@@ -4,7 +4,7 @@ using Bhabhi.Core.Cards;
 namespace Bhabhi.Core.Dealing
 {
     /// <summary>
-    /// Immutable result of one completed deal phase (BHABI-6 scope): hands indexed by ABSOLUTE player index
+    /// Immutable result of one completed deal phase: hands indexed by ABSOLUTE player index
     /// 0..N-1 around the ring, plus first-leader resolution for A♠ per game-rules.md §1 opening lead rule.
     /// Future engine stages consume this via properties only — no mutation surface beyond construction.
     /// </summary>

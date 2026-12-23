@@ -8,11 +8,9 @@ using Bhabhi.Core.Logging;
 namespace Bhabhi.Core.Dealing
 {
     /// <summary>
-    /// Dealing engine for BHABI-6 scope only: shuffled deck → exact per-seat distribution matching the
+    /// Dealing engine: shuffled deck → exact per-seat distribution matching the
     /// docs/game-rules.md §1 table via round-robin dealing starting at the dealer's LEFT neighbor, plus
-    /// identification of the Ace-of-Spades holder as first leader. Trick/thulla logic is intentionally NOT
-    /// implemented here (BHABI-7); this class is a clean public seam — it consumes an already-shuffled
-    /// <see cref="CardDeck"/> and returns immutable <see cref="DealOutcome"/> data.
+    /// identification of the Ace-of-Spades holder as first leader.
     /// </summary>
     public sealed class Dealer
     {
@@ -36,7 +34,6 @@ namespace Bhabhi.Core.Dealing
             DistributionTable.EnsurePlayerCountSupported(playerCount);
             DistributionTable.EnsureDealerSeatInRing(dealerSeatIndex, playerCount);
             if (deck == null) throw new ArgumentNullException(nameof(deck));
-            EnsureStandardComposition(deck); // defense-in-depth: conservation I1 prerequisite check even though CardDeck ctor already validates
 
             var hands = AllocateEmptyHands(playerCount);
             IReadOnlyList<Card> sourceCards = deck.Cards;
@@ -112,16 +109,6 @@ namespace Bhabhi.Core.Dealing
                 }
             }
             throw new DealIntegrityException("missing ace-of-spades after complete standard deal — impossible under validated deck composition");
-        }
-
-        private static void EnsureStandardComposition(CardDeck deck)
-        {
-            var seen = new HashSet<Card>();
-            foreach (Card c in deck.Cards)
-            {
-                if (!seen.Add(c))
-                    throw new InvalidPlayerCountException("deck contains duplicate faces", seen.Count);
-            }
         }
 
         private int[] BuildCountsBySeatOffsetClockwise(List<List<Card>> hands, int dealerSeatIndex, int playerCount)

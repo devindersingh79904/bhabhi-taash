@@ -23,6 +23,7 @@
 
   <ItemGroup Condition="'$(BuildingInsideUnity)' != 'true'">
     <ProjectReference Include="../../src/Bhabhi.Core/Bhabhi.Core.csproj" />
+    <ProjectReference Include="../../src/Bhabhi.Persistence/Bhabhi.Persistence.csproj" />
   </ItemGroup>
 
 </Project>

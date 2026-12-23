@@ -1,0 +1,302 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Bhabhi.Audio;
+using Bhabhi.Core.Bots;
+using Bhabhi.Core.Config;
+using Bhabhi.Core.Engine;
+using Bhabhi.Core.Logging;
+using Bhabhi.Core.Profile;
+using Bhabhi.Core.Randomness;
+using Bhabhi.Core.Session;
+using Bhabhi.Haptics;
+using Bhabhi.Persistence;
+using Bhabhi.UI.Screens;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Bhabhi.UI
+{
+    /// <summary>Composition root: loads the save, applies settings, and swaps screens.</summary>
+    public sealed class App : MonoBehaviour
+    {
+        private const float MinimumWidthDp = 360;
+        private const float MinimumHeightDp = 640;
+        private const float ContentWidthDp = 560;
+        private const float ContentHeightDp = 800;
+        private const float BaselineDpi = 160;
+
+        private static readonly Color32[] AvatarColours =
+        {
+            new Color32(0xB4, 0x53, 0x09, 255), new Color32(0x7E, 0x22, 0xCE, 255), new Color32(0x0F, 0x76, 0x6E, 255),
+            new Color32(0x1D, 0x4E, 0xD8, 255), new Color32(0xBE, 0x18, 0x5D, 255), new Color32(0x47, 0x55, 0x69, 255),
+        };
+
+        private AppConfig _config;
+        private ISaveStore _store;
+        private PanelSettings _panel;
+        private VisualElement _root;
+        private VisualElement _safe;
+        private AppScreen _screen;
+        private IReadOnlyList<SeatConfig> _seats;
+        private int _dealer;
+        private Rect _lastSafeArea;
+        private Vector2Int _lastSize;
+
+        /// <summary>Overrides the save location (used by automated tests).</summary>
+        public static string SavePathOverride { get; set; }
+
+        /// <summary>Renders into a texture at 1 dp per pixel times this scale (used by automated screenshots).</summary>
+        public static RenderTexture CaptureTarget { get; set; }
+
+        /// <summary>Shortens pauses in automated tests.</summary>
+        internal static float WaitScale { get; set; } = 1;
+
+        public SaveData Data { get; private set; }
+        public SoundPlayer Sounds { get; private set; }
+        public HapticPlayer Haptics { get; private set; }
+        internal int DefaultPlayers => _config.DefaultPlayers;
+        internal AppScreen CurrentScreen => _screen;
+        internal VisualElement Root => _root;
+
+        internal static int AvatarColourCount => AvatarColours.Length;
+
+        internal static Color AvatarColour(int index) => AvatarColours[index % AvatarColours.Length];
+
+        private void Awake()
+        {
+            Application.targetFrameRate = 60;
+            Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
+            Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);
+            _config = Application.isEditor ? AppConfig.Load(".env") : new AppConfig();
+            _store = new FileSaveStore(SavePathOverride ?? Path.Combine(Application.persistentDataPath, "save.txt"), new UnityLogger(_config));
+            bool firstRun = !File.Exists(SavePathOverride ?? Path.Combine(Application.persistentDataPath, "save.txt"));
+            Data = _store.Load();
+            if (firstRun) Data.Settings.Language = FirstLanguage(Application.systemLanguage);
+
+            Sounds = new SoundPlayer(gameObject);
+            Haptics = new HapticPlayer();
+            Ui.Pressed = () => Sounds.Play(Sound.Tap);
+
+            _panel = Instantiate(Resources.Load<PanelSettings>("Panel"));
+            _panel.targetTexture = CaptureTarget;
+            var document = gameObject.AddComponent<UIDocument>();
+            document.panelSettings = _panel;
+            _root = document.rootVisualElement;
+            _root.styleSheets.Add(Resources.Load<StyleSheet>("App"));
+            _root.AddToClassList("root");
+            _safe = Ui.Box("safe");
+            _root.Add(_safe);
+
+            ApplySettings();
+            FitScreen();
+            ShowHome();
+            if (!Data.Settings.SeenIntro) ShowIntro();
+        }
+
+        private void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) Back();
+            if (Screen.safeArea != _lastSafeArea || _lastSize != new Vector2Int(Screen.width, Screen.height)) FitScreen();
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) _screen?.OnHidden();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (!paused) return;
+            _screen?.OnHidden();
+            if (Data != null) Save();
+        }
+
+        private void OnDestroy()
+        {
+            _screen?.Dispose();
+            Ui.Pressed = null;
+            if (_panel != null) Destroy(_panel);
+        }
+
+        public void Back()
+        {
+            VisualElement dialog = _root.Q("dialog");
+            if (dialog != null) dialog.RemoveFromHierarchy();
+            else _screen.OnBack();
+        }
+
+        public bool Save() => _store.Save(Data);
+
+        /// <summary>Applies preferences everywhere at once. Called at launch and after each change.</summary>
+        public void ApplySettings()
+        {
+            GameSettings s = Data.Settings;
+            Strings.Language = s.Language;
+            Sounds.Enabled = s.Sound;
+            Haptics.Enabled = s.Vibration;
+            _root.style.backgroundColor = Background(s.Theme);
+        }
+
+        public void SettingsChanged()
+        {
+            ApplySettings();
+            Save();
+        }
+
+        public void ShowHome() => Show(new HomeScreen(this));
+
+        public void ShowSetup(bool family) => Show(new SetupScreen(this, family));
+
+        public void ShowRules() => Show(new RulesScreen(this));
+
+        public void ShowScore() => Show(new ScoreScreen(this));
+
+        public void ShowSettings() => Show(new SettingsScreen(this));
+
+        public void ShowIntro() => Show(new IntroScreen(this));
+
+        public void StartMatch(IReadOnlyList<SeatConfig> seats)
+        {
+            _seats = seats;
+            IRandomSource rng = _config.CreateRandom();
+            _dealer = rng.NextNonNegativeBelow(seats.Count);
+            StartRound(rng);
+        }
+
+        /// <summary>Same players, next dealer clockwise.</summary>
+        public void PlayAgain()
+        {
+            _dealer = (_dealer + 1) % _seats.Count;
+            StartRound(_config.CreateRandom());
+        }
+
+        internal void StartRound(IRandomSource rng, IReadOnlyList<SeatConfig> seats = null)
+        {
+            if (seats != null)
+            {
+                _seats = seats;
+                _dealer = 0;
+            }
+            var log = new UnityLogger(_config, Guid.NewGuid().ToString("N").Substring(0, 8));
+            var session = new GameSession(Data.Settings.ToMatchSettings(_seats.Count, _dealer), _seats, rng, log);
+            SetSecure(session.IsPassAndPlay);
+            Show(new GameScreen(this, session));
+        }
+
+        public void FinishMatch(GameSession session, TimeSpan duration)
+        {
+            RecordResult(session);
+            Show(new ResultScreen(this, session.Seats, session.Engine.Result, duration, session.IsPassAndPlay));
+        }
+
+        /// <summary>Only solo matches count towards the profile. The human always sits in seat 0.</summary>
+        internal void RecordResult(GameSession session)
+        {
+            if (session.IsPassAndPlay || !session.Engine.IsOver) return;
+            Data.Profile.Record(session.Engine.Result, 0);
+            Save();
+        }
+
+        internal static Color Background(TableTheme theme) => theme switch
+        {
+            TableTheme.Classic => new Color32(0x12, 0x30, 0x1F, 255),
+            TableTheme.Midnight => new Color32(0x0B, 0x12, 0x20, 255),
+            _ => new Color32(0x07, 0x24, 0x16, 255),
+        };
+
+        internal static Color Felt(TableTheme theme) => theme switch
+        {
+            TableTheme.Classic => new Color32(0x1F, 0x5A, 0x3A, 255),
+            TableTheme.Midnight => new Color32(0x1B, 0x2A, 0x4A, 255),
+            _ => new Color32(0x0D, 0x4A, 0x2E, 255),
+        };
+
+        private void Show(AppScreen screen)
+        {
+            _screen?.Dispose();
+            _screen = screen;
+            _safe.Clear();
+            _safe.Add(screen.Build());
+            if (!(screen is GameScreen)) SetSecure(false);
+        }
+
+        /// <summary>Uses real dp, shrunk on very small screens so the layout always has 360x640dp, and enlarged to fill tablets.</summary>
+        private void FitScreen()
+        {
+            _lastSafeArea = Screen.safeArea;
+            _lastSize = new Vector2Int(Screen.width, Screen.height);
+            if (CaptureTarget != null) return;
+            float scale = ScaleFor(_lastSafeArea.width, _lastSafeArea.height, Screen.dpi);
+            SetScale(scale);
+            _safe.style.paddingTop = (Screen.height - _lastSafeArea.yMax) / scale;
+            _safe.style.paddingBottom = _lastSafeArea.yMin / scale;
+            _safe.style.paddingLeft = _lastSafeArea.xMin / scale;
+            _safe.style.paddingRight = (Screen.width - _lastSafeArea.xMax) / scale;
+        }
+
+        internal static float ScaleFor(float width, float height, float dpi)
+        {
+            float real = Mathf.Max(1, dpi / BaselineDpi);
+            float filling = Mathf.Min(width / ContentWidthDp, height / ContentHeightDp);
+            return Mathf.Min(Mathf.Max(real, filling), Mathf.Min(width / MinimumWidthDp, height / MinimumHeightDp));
+        }
+
+        internal void SetScale(float scale)
+        {
+            _panel.scaleMode = PanelScaleMode.ConstantPixelSize;
+            _panel.scale = scale;
+        }
+
+        /// <summary>Unsupported system languages fall back to English.</summary>
+        internal static Language FirstLanguage(SystemLanguage system) =>
+            system == SystemLanguage.Hindi ? Language.Hindi : Language.English;
+
+        /// <summary>Keeps shared-phone hands out of screenshots and the Android recent-apps view.</summary>
+        private static void SetSecure(bool secure)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            const int flagSecure = 0x2000;
+            using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            AndroidJavaObject activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+            activity.Call("runOnUiThread", new AndroidJavaRunnable(() =>
+            {
+                using AndroidJavaObject window = activity.Call<AndroidJavaObject>("getWindow");
+                window.Call(secure ? "addFlags" : "clearFlags", flagSecure);
+                activity.Dispose();
+            }));
+#endif
+        }
+    }
+
+    /// <summary>One full-screen view.</summary>
+    internal abstract class AppScreen : IDisposable
+    {
+        protected AppScreen(App app) => App = app;
+
+        protected App App { get; }
+
+        public abstract VisualElement Build();
+
+        public virtual void OnBack() => App.ShowHome();
+
+        /// <summary>The app lost focus or was sent to the background.</summary>
+        public virtual void OnHidden() { }
+
+        public virtual void Dispose() { }
+
+        protected static string T(string key, params object[] args) => Strings.Get(key, args);
+
+        protected static VisualElement Avatar(string name, int colour)
+        {
+            VisualElement avatar = Ui.Box("avatar", Ui.Text(Initial(name), "avatar-text"));
+            avatar.pickingMode = PickingMode.Ignore;
+            avatar.style.backgroundColor = App.AvatarColour(colour);
+            return avatar;
+        }
+
+        private static string Initial(string name) =>
+            System.Globalization.StringInfo.GetNextTextElement(name).ToUpperInvariant();
+    }
+}

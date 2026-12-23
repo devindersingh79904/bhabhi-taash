@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RootNamespace>Bhabhi.Persistence</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../Assets/Bhabhi/Persistence/**/*.cs" LinkBase="Persistence" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Bhabhi.Core/Bhabhi.Core.csproj" />
+  </ItemGroup>
+
+</Project>

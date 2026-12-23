@@ -16,7 +16,7 @@ namespace Bhabhi.Core.Domain
 
     /// <summary>
     /// Typed domain error for invalid input that violates the game-rules.md §1 contract —
-    /// e.g., playerCount outside N∈{4,5,6}, dealer seat index outside the ring, malformed deck composition.
+    /// e.g., playerCount outside N∈{4,5,6} or dealer seat index outside the ring.
     /// </summary>
     public sealed class InvalidPlayerCountException : BhabhiRuleException
     {
@@ -36,6 +36,13 @@ namespace Bhabhi.Core.Domain
             string valuePart = offendingValue.HasValue ? " (got " + offendingValue.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")" : string.Empty;
             return "Invalid rule input: " + reason + ". Supported range per docs/game-rules.md §1 is N ∈ {4,5,6}." + valuePart;
         }
+    }
+
+    /// <summary>Raised when a deck is not exactly the 52 unique standard faces.</summary>
+    public sealed class InvalidDeckException : BhabhiRuleException
+    {
+        public InvalidDeckException(string reason, int cardCount)
+            : base("Invalid deck: " + reason + " (got " + cardCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + " cards)") { }
     }
 
     /// <summary>

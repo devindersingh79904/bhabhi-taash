@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine.UIElements;
+
+namespace Bhabhi.UI
+{
+    /// <summary>Small builders for the shared components in DESIGN.md.</summary>
+    internal static class Ui
+    {
+        /// <summary>Called for every button press, for click sound and haptics.</summary>
+        public static Action Pressed { get; set; }
+
+        public static T With<T>(this T element, string classes, params VisualElement[] children) where T : VisualElement
+        {
+            foreach (string c in classes.Split(' ', StringSplitOptions.RemoveEmptyEntries)) element.AddToClassList(c);
+            foreach (VisualElement child in children) element.Add(child);
+            return element;
+        }
+
+        public static VisualElement Box(string classes, params VisualElement[] children) => new VisualElement().With(classes, children);
+
+        public static Label Text(string text, string classes) => new Label(text) { pickingMode = PickingMode.Ignore }.With(classes);
+
+        public static Button Button(string text, string classes, Action onClick) =>
+            new Button(() =>
+            {
+                Pressed?.Invoke();
+                onClick();
+            }) { text = text }.With("btn " + classes);
+
+        public static VisualElement Header(string backText, string title, Action onBack) =>
+            Box("header", Button(backText, "btn-small", onBack), Text(title, "heading grow center"), Box("header-spacer"));
+
+        public static VisualElement Pills<T>(IReadOnlyList<T> values, T selected, Func<T, string> label, Action<T> onSelect)
+        {
+            VisualElement row = Box("pills");
+            foreach (T value in values)
+            {
+                Button pill = null;
+                pill = Button(label(value), "pill", () =>
+                {
+                    foreach (VisualElement other in row.Children()) other.EnableInClassList("pill-on", other == pill);
+                    onSelect(value);
+                });
+                pill.EnableInClassList("pill-on", EqualityComparer<T>.Default.Equals(value, selected));
+                row.Add(pill);
+            }
+            return row;
+        }
+
+        public static VisualElement Switch(string label, bool value, Action<bool> onChange)
+        {
+            bool on = value;
+            VisualElement track = Box("switch", Box("switch-knob"));
+            track.EnableInClassList("switch-on", on);
+            Button row = null;
+            row = Button(string.Empty, "switch-row", () =>
+            {
+                on = !on;
+                track.EnableInClassList("switch-on", on);
+                onChange(on);
+            });
+            row.Add(Text(label, "body grow left"));
+            track.pickingMode = PickingMode.Ignore;
+            row.Add(track);
+            return row;
+        }
+
+        public static ScrollView Scroll(params VisualElement[] children)
+        {
+            var view = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, verticalScrollerVisibility = ScrollerVisibility.Hidden };
+            view.AddToClassList("grow");
+            foreach (VisualElement child in children) view.Add(child);
+            return view;
+        }
+
+        /// <summary>A modal over <paramref name="host"/>. Returns it so callers can remove it.</summary>
+        public static VisualElement Dialog(VisualElement host, string title, string body, string yes, string yesClass, Action onYes, string no, Action onNo = null)
+        {
+            VisualElement overlay = Box("overlay");
+            overlay.name = "dialog";
+            overlay.Add(Box("panel dialog",
+                Text(title, "heading"),
+                Text(body, "body gap"),
+                Button(yes, yesClass, () => { overlay.RemoveFromHierarchy(); onYes(); }),
+                Button(no, "btn-secondary dialog-no", () => { overlay.RemoveFromHierarchy(); onNo?.Invoke(); })));
+            host.Add(overlay);
+            return overlay;
+        }
+    }
+}

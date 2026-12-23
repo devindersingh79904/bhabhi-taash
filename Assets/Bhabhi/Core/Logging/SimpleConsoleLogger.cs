@@ -35,13 +35,13 @@ namespace Bhabhi.Core.Logging
         public string UserToken => _userIdOrDash;
 
         private static string Normalize(string value) =>
-            string.IsNullOrWhiteSpace(value) ? "[-]" : value.Trim();
+            string.IsNullOrWhiteSpace(value) ? "-" : value.Trim();
 
         public void Write(LogLevel level, string message, [System.Runtime.CompilerServices.CallerFilePath] string filePath = "", [System.Runtime.CompilerServices.CallerLineNumber] int lineNumber = 0)
         {
             string safeMessage = TruncateIfNeeded(message);
-            string sourceToken = string.IsNullOrEmpty(filePath) && lineNumber <= 0
-                ? "[-:-]"
+            string sourceToken = string.IsNullOrEmpty(filePath) || lineNumber <= 0
+                ? "-"
                 : Path.GetFileName(filePath) + ":" + lineNumber.ToString(System.Globalization.CultureInfo.InvariantCulture);
             string line = IstClock.FormatTimestampBracketed() + " [" + LevelToken(level) + "] [" +
                           _correlationIdOrDash + "] [" + _userIdOrDash + "] [" + sourceToken + "] " + safeMessage;

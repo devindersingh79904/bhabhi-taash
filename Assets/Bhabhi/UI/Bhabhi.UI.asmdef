@@ -1,7 +1,12 @@
 {
     "name": "Bhabhi.UI",
     "rootNamespace": "Bhabhi.UI",
-    "references": ["Bhabhi.Core"],
+    "references": [
+        "Bhabhi.Core",
+        "Bhabhi.Persistence",
+        "Bhabhi.Audio",
+        "Bhabhi.Haptics"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

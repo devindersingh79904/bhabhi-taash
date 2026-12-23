@@ -1,0 +1,167 @@
+using System.Collections.Generic;
+using System.Globalization;
+using Bhabhi.Core.Cards;
+using Bhabhi.Core.Engine;
+using Bhabhi.Core.Profile;
+
+namespace Bhabhi.UI
+{
+    /// <summary>All on-screen text. Each row is Hinglish, English, Hindi, in <see cref="Language"/> order.</summary>
+    public static class Strings
+    {
+        public static Language Language { get; set; } = Language.English;
+
+        private static readonly Dictionary<string, string[]> Table = new Dictionary<string, string[]>
+        {
+            ["tagline"] = Row("Cards khatam karo, Bhabhi mat bano", "Empty your hand. Don't be the Bhabhi", "पत्ते ख़त्म करो, भाभी मत बनो"),
+            ["playSolo"] = Row("Akele khelo", "Play Solo", "अकेले खेलो"),
+            ["playFamily"] = Row("Family / Friends", "Family / Friends", "परिवार / दोस्त"),
+            ["rules"] = Row("Rules", "Rules", "नियम"),
+            ["score"] = Row("Score", "Score", "स्कोर"),
+            ["settings"] = Row("Settings", "Settings", "सेटिंग्स"),
+            ["back"] = Row("Back", "Back", "वापस"),
+            ["menu"] = Row("Menu", "Menu", "मेनू"),
+            ["points"] = Row("{0} pts", "{0} pts", "{0} अंक"),
+            ["safeRate"] = Row("{0}% safe", "{0}% safe", "{0}% सुरक्षित"),
+            ["howMany"] = Row("Kitne players?", "How many players?", "कितने खिलाड़ी?"),
+            ["difficulty"] = Row("Difficulty", "Difficulty", "कठिनाई"),
+            ["Easy"] = Row("Easy", "Easy", "आसान"),
+            ["Medium"] = Row("Medium", "Medium", "मध्यम"),
+            ["Hard"] = Row("Hard", "Hard", "कठिन"),
+            ["Human"] = Row("Insaan", "Human", "इंसान"),
+            ["EasyInfo"] = Row("Bots aaram se khelte hain.", "Bots play casually.", "बॉट आराम से खेलते हैं।"),
+            ["MediumInfo"] = Row("Bots bade cards jaldi nikalte hain.", "Bots shed high cards when it is safe.", "बॉट बड़े पत्ते जल्दी निकालते हैं।"),
+            ["HardInfo"] = Row("Bots cards ginte hain.", "Bots count cards and plan ahead.", "बॉट पत्ते गिनते हैं।"),
+            ["start"] = Row("Shuru karo", "Start", "शुरू करो"),
+            ["names"] = Row("Kaun khel raha hai?", "Who is playing?", "कौन खेल रहा है?"),
+            ["passInfo"] = Row("Ek hi phone par baari-baari khelo.", "Take turns on one phone.", "एक ही फ़ोन पर बारी-बारी खेलो।"),
+            ["needHumans"] = Row("Kam se kam 2 insaan chahiye", "At least 2 human players are needed", "कम से कम 2 इंसान चाहिए"),
+            ["yourTurn"] = Row("Tumhari baari", "Your turn", "तुम्हारी बारी"),
+            ["turnOf"] = Row("{0} ki baari", "{0}'s turn", "{0} की बारी"),
+            ["leadAce"] = Row("Hukum ka ikka chalo", "Lead the Ace of Spades", "हुकुम का इक्का चलो"),
+            ["leadAny"] = Row("Koi bhi card chalo", "Lead any card", "कोई भी पत्ता चलो"),
+            ["follow"] = Row("{0} chalna zaroori hai", "Follow {0}", "{0} चलना ज़रूरी है"),
+            ["voidThulla"] = Row("{0} nahi hai: koi bhi card, thulla!", "No {0}: any card is a thulla!", "{0} नहीं है: कोई भी पत्ता, थुल्ला!"),
+            ["voidSafe"] = Row("{0} nahi hai: koi bhi card chalo", "No {0}: play any card", "{0} नहीं है: कोई भी पत्ता चलो"),
+            ["play"] = Row("Chalo", "Play", "चलो"),
+            ["takeLeft"] = Row("Baayein se lo", "Take from left", "बाएँ से लो"),
+            ["takeTitle"] = Row("{0} ke cards loge?", "Take {0}'s cards?", "{0} के पत्ते लोगे?"),
+            ["takeBody"] = Row("Saare {1} cards tumhe milenge aur {0} turant SAFE ho jayega.", "You get all {1} cards and {0} is safe at once.", "सारे {1} पत्ते तुम्हें मिलेंगे और {0} तुरंत सुरक्षित।"),
+            ["takeYes"] = Row("Haan, lo", "Take them", "हाँ, लो"),
+            ["cancel"] = Row("Radd karo", "Cancel", "रद्द करो"),
+            ["waste"] = Row("Waste {0}", "Waste {0}", "ढेर {0}"),
+            ["cards"] = Row("{0} cards", "{0} cards", "{0} पत्ते"),
+            ["safe"] = Row("SAFE #{0}", "SAFE #{0}", "सुरक्षित #{0}"),
+            ["thulla"] = Row("THULLA! {0} ne {1} cards uthaye", "THULLA! {0} picks up {1} cards", "थुल्ला! {0} ने {1} पत्ते उठाए"),
+            ["escaped"] = Row("{0} SAFE ho gaya!", "{0} is safe!", "{0} सुरक्षित!"),
+            ["took"] = Row("{0} ne {1} ke cards le liye", "{0} took {1}'s cards", "{0} ने {1} के पत्ते लिए"),
+            ["drew"] = Row("{0} ne aakhri mauka card uthaya", "{0} drew a last-chance card", "{0} ने आख़िरी मौका पत्ता उठाया"),
+            ["passTitle"] = Row("Phone pass karo", "Pass the phone", "फ़ोन आगे दो"),
+            ["passTo"] = Row("{0} ki baari hai", "It is {0}'s turn", "{0} की बारी है"),
+            ["passBody"] = Row("Cards chhupe hue hain. Sirf {0} dekhe.", "Cards are hidden. Only {0} should look.", "पत्ते छिपे हैं। सिर्फ़ {0} देखे।"),
+            ["ready"] = Row("Main {0} hoon, cards dikhao", "I'm {0}, show my cards", "मैं {0} हूँ, पत्ते दिखाओ"),
+            ["leaveTitle"] = Row("Game chhod dein?", "Leave this game?", "खेल छोड़ दें?"),
+            ["leaveBody"] = Row("Yeh haar mani jayegi (conceded).", "It will count as conceded.", "इसे हार माना जाएगा।"),
+            ["leaveSafe"] = Row("Tum SAFE ho, score nahi katega.", "You are already safe, so nothing is lost.", "तुम सुरक्षित हो, अंक नहीं कटेंगे।"),
+            ["leaveYes"] = Row("Chhod do", "Leave", "छोड़ दो"),
+            ["restart"] = Row("Restart", "Restart", "फिर से"),
+            ["keepPlaying"] = Row("Khelte raho", "Keep playing", "खेलते रहो"),
+            ["youSafe"] = Row("Tum SAFE!", "You're safe!", "तुम सुरक्षित!"),
+            ["youLose"] = Row("Tum {0} ban gaye!", "You are the {0}!", "तुम {0} बन गए!"),
+            ["xLoses"] = Row("{0}: {1}!", "{0} is the {1}!", "{0}: {1}!"),
+            ["conceded"] = Row("Game chhod diya", "Game conceded", "खेल छोड़ दिया"),
+            ["matchStats"] = Row("{0} tricks, {1}", "{0} tricks, {1}", "{0} चालें, {1}"),
+            ["playAgain"] = Row("Phir se khelo", "Play Again", "फिर से खेलो"),
+            ["home"] = Row("Home", "Home", "होम"),
+            ["games"] = Row("Games khele", "Games played", "खेल खेले"),
+            ["escapes"] = Row("Safe finish", "Safe finishes", "सुरक्षित"),
+            ["bhabhiCount"] = Row("{0} bane", "Times {0}", "{0} बने"),
+            ["concededCount"] = Row("Chhode hue", "Conceded", "छोड़े हुए"),
+            ["streak"] = Row("Safe streak", "Safe streak", "लगातार"),
+            ["bestStreak"] = Row("Best streak", "Best streak", "सबसे लंबा"),
+            ["yourName"] = Row("Tumhara naam", "Your name", "तुम्हारा नाम"),
+            ["avatarColour"] = Row("Avatar ka rang", "Avatar colour", "अवतार का रंग"),
+            ["resetScore"] = Row("Score reset karo", "Reset score", "स्कोर मिटाओ"),
+            ["resetBody"] = Row("Saare stats hat jayenge. Wapas nahi aayenge.", "All statistics will be deleted. This cannot be undone.", "सारे आँकड़े मिट जाएँगे। वापस नहीं आएँगे।"),
+            ["reset"] = Row("Reset", "Reset", "मिटाओ"),
+            ["language"] = Row("Bhasha", "Language", "भाषा"),
+            ["theme"] = Row("Table theme", "Table theme", "टेबल थीम"),
+            ["Classic"] = Row("Classic", "Classic", "क्लासिक"),
+            ["Green"] = Row("Green", "Green", "हरा"),
+            ["Midnight"] = Row("Midnight", "Midnight", "मिडनाइट"),
+            ["sound"] = Row("Sound", "Sound", "आवाज़"),
+            ["vibration"] = Row("Vibration", "Vibration", "कंपन"),
+            ["showLegal"] = Row("Valid cards dikhao", "Highlight playable cards", "सही पत्ते दिखाओ"),
+            ["reduceMotion"] = Row("Kam animation", "Reduce motion", "कम ऐनिमेशन"),
+            ["fourColour"] = Row("4-colour deck", "Four-colour deck", "चार रंग के पत्ते"),
+            ["trick1"] = Row("Trick 1 protected (Thulla maaf)", "Trick 1 protected (no thulla)", "पहली चाल में थुल्ला माफ़"),
+            ["strictAce"] = Row("Hukum ke ikke se shuru", "Must open with Ace of Spades", "हुकुम के इक्के से शुरू"),
+            ["lastCard"] = Row("Last-card rule", "Last-card rule", "आख़िरी पत्ते का नियम"),
+            ["WasteDraw"] = Row("Waste se", "Waste", "ढेर से"),
+            ["NeighborDraw"] = Row("Padosi se", "Neighbour", "पड़ोसी से"),
+            ["FreeEscape"] = Row("Free", "Free", "फ़्री"),
+            ["handedness"] = Row("Play button", "Play button side", "चलो बटन"),
+            ["Left"] = Row("Left", "Left", "बाएँ"),
+            ["Center"] = Row("Center", "Center", "बीच"),
+            ["Right"] = Row("Right", "Right", "दाएँ"),
+            ["loserLabel"] = Row("Haarne wale ka naam", "Loser is called", "हारने वाले का नाम"),
+            ["speed"] = Row("Bot speed", "Bot speed", "बॉट की गति"),
+            ["gameplay"] = Row("Game rules (agle game se)", "Game rules (from the next game)", "खेल के नियम (अगले खेल से)"),
+            ["Bhabhi"] = Row("Bhabhi", "Bhabhi", "भाभी"),
+            ["Pabho"] = Row("Pabho", "Pabho", "पाभो"),
+            ["Donkey"] = Row("Donkey", "Donkey", "गधा"),
+            ["Spades"] = Row("Hukum", "Spades", "हुकुम"),
+            ["Hearts"] = Row("Paan", "Hearts", "पान"),
+            ["Diamonds"] = Row("Eent", "Diamonds", "ईंट"),
+            ["Clubs"] = Row("Chidi", "Clubs", "चिड़ी"),
+            ["next"] = Row("Aage", "Next", "आगे"),
+            ["letsPlay"] = Row("Chalo khelein", "Let's play", "चलो खेलें"),
+            ["skip"] = Row("Skip", "Skip", "छोड़ो"),
+            ["r1t"] = Row("Goal", "Goal", "लक्ष्य"),
+            ["r1b"] = Row("Apne saare cards khatam karo. Jiske paas last me cards bachein, wahi Bhabhi.", "Get rid of all your cards. The last player holding cards is the Bhabhi.", "अपने सारे पत्ते ख़त्म करो। जिसके पास आख़िर में पत्ते बचें, वही भाभी।"),
+            ["r2t"] = Row("Suit follow karo", "Follow suit", "रंग चलो"),
+            ["r2b"] = Row("Jo suit chala hai wahi chalo. Sabne follow kiya to cards hat jaate hain aur sabse bada card agli trick shuru karta hai.", "Play the suit that was led if you have it. If everyone follows, the cards are discarded and the highest card leads next.", "जो रंग चला है वही चलो। सबने वही चला तो पत्ते हट जाते हैं और सबसे बड़ा पत्ता अगली चाल शुरू करता है।"),
+            ["r3t"] = Row("Thulla", "Thulla", "थुल्ला"),
+            ["r3b"] = Row("Suit nahi hai? Koi bhi card maaro. Trick wahin rukti hai aur sabse bade card wala saare cards uthata hai.", "No card of that suit? Play anything. The trick stops and whoever has the highest card of the suit picks everything up.", "वह रंग नहीं है? कोई भी पत्ता मारो। चाल वहीं रुकती है और सबसे बड़े पत्ते वाला सब उठाता है।"),
+            ["r4t"] = Row("Shuruaat", "Opening", "शुरुआत"),
+            ["r4b"] = Row("Hukum ke ikke wala pehli chaal chalta hai. Pehli trick me thulla maaf hai.", "The Ace of Spades leads the first trick. A thulla has no effect on that trick.", "हुकुम के इक्के वाला पहली चाल चलता है। पहली चाल में थुल्ला माफ़ है।"),
+            ["r5t"] = Row("Aakhri card", "Last card", "आख़िरी पत्ता"),
+            ["r5b"] = Row("Aakhri card se trick jeet gaye to ek card uthao aur wahi chalo. Pehle waste se, waste khaali ho to baayein player se.", "If your last card wins the trick, you draw one more card and must lead it: from the waste pile, or from the player on your left if it is empty.", "आख़िरी पत्ते से चाल जीते तो एक पत्ता उठाओ और वही चलो: पहले ढेर से, ख़ाली हो तो बाएँ खिलाड़ी से।"),
+            ["r6t"] = Row("Baayein se lo", "Take from left", "बाएँ से लो"),
+            ["r6b"] = Row("Chaal shuru karne se pehle baayein player ke saare cards le sakte ho. Woh turant SAFE ho jata hai. Do players bachne par band.", "Before you lead, you may take every card from the player on your left, who is then safe. Not available with two players left.", "चाल शुरू करने से पहले बाएँ खिलाड़ी के सारे पत्ते ले सकते हो। वह तुरंत सुरक्षित। दो खिलाड़ी बचने पर बंद।"),
+            ["r7t"] = Row("Points", "Points", "अंक"),
+            ["r7b"] = Row("Pehla safe +3, doosra +2, teesra +1, Bhabhi -3.", "First safe +3, second +2, third +1, Bhabhi -3.", "पहला सुरक्षित +3, दूसरा +2, तीसरा +1, भाभी -3।"),
+            ["errTurn"] = Row("Abhi tumhari baari nahi hai", "Not possible right now", "अभी नहीं कर सकते"),
+            ["errTakeOff"] = Row("Yeh rule settings me band hai", "This rule is off in Settings", "यह नियम सेटिंग्स में बंद है"),
+            ["errTakeLate"] = Row("Sirf trick shuru hone se pehle", "Only before you lead a trick", "सिर्फ़ चाल शुरू करने से पहले"),
+            ["errTakeTwo"] = Row("Sirf 2 players bache hain", "Not with two players left", "सिर्फ़ 2 खिलाड़ी बचे हैं"),
+            ["errDrawn"] = Row("Uthaya hua card chalo", "You must lead the drawn card", "उठाया हुआ पत्ता चलो"),
+        };
+
+        public static IEnumerable<string> Keys => Table.Keys;
+
+        public static string Get(string key, params object[] args)
+        {
+            string text = Table[key][(int)Language];
+            return args.Length == 0 ? text : string.Format(CultureInfo.InvariantCulture, text, args);
+        }
+
+        public static string Suit(Suit suit) => Get(suit.ToString());
+
+        public static string Explain(MoveError error, Suit? led)
+        {
+            switch (error)
+            {
+                case MoveError.MustLeadAceOfSpades: return Get("leadAce");
+                case MoveError.MustFollowSuit when led != null: return Get("follow", Suit(led.Value));
+                case MoveError.TakeDisabled: return Get("errTakeOff");
+                case MoveError.TakeOnlyBeforeLead: return Get("errTakeLate");
+                case MoveError.TakeBlockedForLastTwo: return Get("errTakeTwo");
+                case MoveError.MustLeadDrawnCard: return Get("errDrawn");
+                default: return Get("errTurn");
+            }
+        }
+
+        private static string[] Row(string hinglish, string english, string hindi) => new[] { hinglish, english, hindi };
+    }
+}
