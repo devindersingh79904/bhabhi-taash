@@ -56,12 +56,13 @@ Category: Game. Violence, fear, sexual content, language, drugs: No. Gambling, s
 Collects or shares user data: **No**. Name, scores and settings are stored only on the device. There is no network code, analytics or ad SDK. Before submitting, confirm in the release manifest that the INTERNET permission is absent.
 
 ## Privacy policy
-Text: `docs/privacy-policy.md`, as a ready web page: `artifacts/store/privacy-policy.html`. Google needs it at a public web address; this repository is private, so host it elsewhere. The app also shows it (Settings > Privacy policy), which Google asks for too.
+Address for Play Console: https://devindersingh79904.github.io/bhabhi-privacy/ (public repository `bhabhi-privacy`, only this page). Source text: `docs/privacy-policy.md`; page: `artifacts/store/privacy-policy.html`. After a change, update both and the public copy. The app also shows a short version (Settings > Privacy policy).
 
 ## Release checks
 - [x] Android Build Support installed; `Bhabhi > Build Android App Bundle` succeeds
 - [ ] Signed with the owner's upload key kept outside git (tested with a throwaway key only)
-- [ ] Privacy policy at a public web address
+- [x] Privacy policy at a public web address
+- [ ] App name decided (see `artifacts/research/app-name-research.md`)
 - [x] Target API 36, ARM64, native libraries aligned for 16 KB pages
 - [x] Merged manifest has VIBRATE and not INTERNET
 - [x] Smoke test on a phone: play, vibration, back button, pause and resume, recent-apps view hidden in family mode
