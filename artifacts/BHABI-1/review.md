@@ -62,7 +62,7 @@ Emulator, Android 17, 720x1600 (360 dp wide), 4 GB, no network at all.
 
 | Check | Result |
 |:--|:--|
-| Whole game without a network | Pass; the app has no internet permission |
+| No network: start, save, resume and give up matches (not played to the end here) | Pass; the app has no internet permission |
 | Android backup, full uninstall, reinstall | Pass: score, streaks and unfinished match identical |
 | Memory pressure while in the background | Pass: match still there, 439 MB |
 | App bundle (AAB) signed with a throwaway key: validated, installed, played | Pass: target API 36, ARM64, 16 KB alignment, vibration permission only |
