@@ -1,4 +1,4 @@
-# Bhabhi Game Rules Spec (BHABI-4)
+# Bhabhi Taash Game Rules Spec (BHABI-4)
 
 > Source of truth for rules: `docs/research.md` §1–§2 (+ Hinglish copy in `artifacts/design/current/ref-rules.png`). Research stays canonical; sync it first, then this doc. The headless engine must implement **exactly** what is written below — nothing else.
 

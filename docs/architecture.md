@@ -1,4 +1,4 @@
-# Bhabhi Unity Architecture (BHABI-4)
+# Bhabhi Taash Unity Architecture (BHABI-4)
 
 > Companions: `docs/game-rules.md` (rule semantics = source of truth), `docs/logging.md`. Target: Android, Unity 6000.7, portrait. Dependency rule: arrows point inward only (UI/Persistence → Core); Core references nothing outward.
 

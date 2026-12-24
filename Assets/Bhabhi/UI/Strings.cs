@@ -133,9 +133,9 @@ namespace Bhabhi.UI
             ["privacy"] = Row("Privacy policy", "Privacy policy", "गोपनीयता नीति"),
             ["v1t"] = Row("Koi data nahi liya jaata", "No data is collected", "कोई डेटा नहीं लिया जाता"),
             ["v1b"] = Row(
-                "Bhabhi ek offline game hai. Yeh tumhara koi personal data collect, send, share ya sell nahi karta. Koi account, ads, analytics ya purchase nahi hai, aur game kabhi internet use nahi karta.",
-                "Bhabhi is an offline game. It does not collect, send, share or sell any personal data. It has no account, ads, analytics or purchases, and it never uses the internet.",
-                "भाभी एक ऑफ़लाइन खेल है। यह तुम्हारा कोई निजी डेटा इकट्ठा नहीं करता, न भेजता, न बाँटता और न बेचता है। इसमें कोई खाता, विज्ञापन, ट्रैकिंग या ख़रीदारी नहीं है, और यह कभी इंटरनेट इस्तेमाल नहीं करता।"),
+                "Bhabhi Taash ek offline game hai. Yeh tumhara koi personal data collect, send, share ya sell nahi karta. Koi account, ads, analytics ya purchase nahi hai, aur game kabhi internet use nahi karta.",
+                "Bhabhi Taash is an offline game. It does not collect, send, share or sell any personal data. It has no account, ads, analytics or purchases, and it never uses the internet.",
+                "भाभी ताश एक ऑफ़लाइन खेल है। यह तुम्हारा कोई निजी डेटा इकट्ठा नहीं करता, न भेजता, न बाँटता और न बेचता है। इसमें कोई खाता, विज्ञापन, ट्रैकिंग या ख़रीदारी नहीं है, और यह कभी इंटरनेट इस्तेमाल नहीं करता।"),
             ["v2t"] = Row("Tumhare phone mein save", "Saved on your phone", "तुम्हारे फ़ोन में सेव"),
             ["v2b"] = Row(
                 "Naam, avatar ka rang, score, settings aur adhura game (family game ke naam bhi) isi phone mein save hote hain. Agar Android backup on hai, to tumhare apne Google account mein ek copy ho sakti hai.",

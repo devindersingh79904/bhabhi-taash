@@ -10,6 +10,4 @@
 
 Only the visible part of each result page was checked. Trademarks were not checked.
 
-Decision (24 December 2026): the owner keeps **Bhabhi** for now.
-
-Suggested alternative: **Thulla Adda: Bhabhi Card Game** (29 characters). It is distinct and keeps both search words.
+Decision (25 December 2026): the owner chose **Bhabhi Taash**, with the Play Store title **Bhabhi Taash: Thulla Cards** (26 characters) and package `com.devinder.bhabhitaash`. This replaces the 24 December decision to keep "Bhabhi". The new name was not part of the search above.

@@ -29,7 +29,7 @@ namespace Bhabhi.UI.Screens
             ace.style.translate = new Translate(0, -12);
             VisualElement cards = Ui.Box("home-cards", king, ace, queen);
             return Ui.Box("screen",
-                Ui.Text("BHABHI", "title"),
+                Ui.Text("BHABHI TAASH", "title").Shrink(),
                 Ui.Text(T("tagline"), "body center"),
                 cards,
                 Ui.Box("panel row",

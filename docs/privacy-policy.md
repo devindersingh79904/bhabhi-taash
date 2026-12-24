@@ -1,8 +1,8 @@
-# Bhabhi: Privacy Policy
+# Bhabhi Taash: Privacy Policy
 
-Effective date: 24 December 2026
+Effective date: 25 December 2026
 
-This privacy policy covers the Android card game Bhabhi (app ID com.devinderpanesar.bhabhi). "We" means the game's developer.
+This privacy policy covers the Android card game Bhabhi Taash (app ID com.devinder.bhabhitaash). "We" means the game's developer.
 
 **We do not collect, receive, share or sell any personal data.** The game works offline and has no server.
 

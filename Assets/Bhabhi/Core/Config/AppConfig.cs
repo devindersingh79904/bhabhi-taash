@@ -11,7 +11,7 @@ namespace Bhabhi.Core.Config
     /// <summary>Developer settings from a .env file. Missing or invalid values keep their safe defaults.</summary>
     public sealed class AppConfig
     {
-        public string PackageId { get; private set; } = "com.devinderpanesar.bhabhi";
+        public string PackageId { get; private set; } = "com.devinder.bhabhitaash";
         public int MinSdk { get; private set; } = 26;
         public int VersionCode { get; private set; } = 1;
         public LogLevel LogLevel { get; private set; } = LogLevel.INFO;

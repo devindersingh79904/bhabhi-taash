@@ -21,7 +21,7 @@ namespace Bhabhi.Editor
         private const string IconFolder = "Assets/Bhabhi/Icons/";
         private const string PipelineFolder = "Assets/Bhabhi/Rendering";
 
-        [MenuItem("Bhabhi/Set up project")]
+        [MenuItem("Bhabhi Taash/Set up project")]
         public static void Run()
         {
             CreatePanel();
@@ -31,10 +31,10 @@ namespace Bhabhi.Editor
             AssetDatabase.SaveAssets();
         }
 
-        [MenuItem("Bhabhi/Build Android APK (test)")]
+        [MenuItem("Bhabhi Taash/Build Android APK (test)")]
         public static void BuildApk() => Build(false);
 
-        [MenuItem("Bhabhi/Build Android App Bundle")]
+        [MenuItem("Bhabhi Taash/Build Android App Bundle")]
         public static void BuildBundle() => Build(true);
 
         private static void CreatePanel()
@@ -79,7 +79,7 @@ namespace Bhabhi.Editor
         {
             AppConfig config = AppConfig.Load(".env");
             PlayerSettings.companyName = "Devinder Singh Panesar";
-            PlayerSettings.productName = "Bhabhi";
+            PlayerSettings.productName = "Bhabhi Taash";
             PlayerSettings.bundleVersion = "1.0.0";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, config.PackageId);
@@ -153,7 +153,7 @@ namespace Bhabhi.Editor
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Select(s => s.path).ToArray(),
-                locationPathName = "Builds/bhabhi." + (bundle ? "aab" : "apk"),
+                locationPathName = "Builds/bhabhi-taash." + (bundle ? "aab" : "apk"),
                 target = BuildTarget.Android,
             });
             if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException("Android build failed: " + report.summary.result);

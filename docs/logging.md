@@ -1,4 +1,4 @@
-# Bhabhi Logging Standard (BHABI-4)
+# Bhabhi Taash Logging Standard (BHABI-4)
 
 Single source of truth for every line emitted by any layer (UI/Core/Persistence/Audio/Haptics/sims). Format is fixed verbatim:
 

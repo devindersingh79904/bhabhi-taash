@@ -14,7 +14,7 @@ PlayerSettings:
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: Devinder Singh Panesar
-  productName: Bhabhi
+  productName: Bhabhi Taash
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.02745098, g: 0.14117648, b: 0.08627451, a: 1}
@@ -184,7 +184,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.devinderpanesar.bhabhi
+    Android: com.devinder.bhabhitaash
   buildNumber:
     Standalone: 0
     VisionOS: 0
@@ -706,14 +706,14 @@ PlayerSettings:
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
   windowsCopyVCRuntime: 1
-  metroPackageName: bhabhi
+  metroPackageName: bhabhitaash
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: bhabhi
+  metroApplicationDescription: Bhabhi Taash
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0

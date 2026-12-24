@@ -1,4 +1,6 @@
-# Google Play Store Listing - BHABI-15 (Bhabhi / Thulla)
+# Early listing notes - BHABI-15 (Bhabhi Taash)
+
+> Replaced by [docs/play-store-listing.md](../../docs/play-store-listing.md). Kept for history; do not paste this text into Play Console.
 
 Sources checked today:
 - docs/research.md sec 3: edge-to-edge required on Android 15 API 35.
@@ -10,8 +12,7 @@ Verify current minimum targetSdk at official sources before release:
 - developer.android.com target-API-level requirements page.
 
 ## 1. Title / app name (max 30 chars)
-- Primary en-US: Bhabhi - Thulla Card Game (25 chars OK).
-- Alternates: "Bhabhi Cards (Offline)" (22); "Thulla Bhabhi Game" (18).
+- Final: Bhabhi Taash: Thulla Cards (26 chars).
 - Optional hi-IN Devanagari title only if marketing approves.
 
 ## 2. Short description (limit 80 chars per locale field)

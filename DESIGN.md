@@ -1,4 +1,4 @@
-# Bhabhi Design System: Emerald Felt & Brushed Gold
+# Bhabhi Taash Design System: Emerald Felt & Brushed Gold
 
 Source: Stitch project `1059993572687175109`, design system `assets/7273311299508062083`. Screens: [docs/ui-spec.md](docs/ui-spec.md).
 
