@@ -27,6 +27,8 @@ Core is synchronous; the animation states belong to the UI. The transition table
 
 ## 4. Persistence & Settings
 - `FileSaveStore` writes one versioned `key=value` file with a checksum, replaced atomically, keeping the previous good save as `.bak`. Damaged save ⇒ backup, then defaults, with one WARN. Plain text rather than JSON so IL2CPP stripping cannot break it.
+- Scores: `PlayerProfile` holds one `ScoreCard` per `ScoreMode` (Offline, Online). Solo matches record to Offline; Family matches are not recorded; nothing records to Online yet. Offline keys have no prefix, so older saves load unchanged; other modes use `<mode>.` (`online.points`). A new mode needs only a new `ScoreMode` value. `ScoreScreen` shows the mode it is given.
+- When online play is added, the server must own its score and any coins. The `online.*` values are then only a copy for display: anyone can edit a file on their phone.
 - Unfinished match (`SavedMatch`, `match.*` keys): the dealt hands, the moves in order and the numbers used by last-chance draws. `GameSession.TryResume` replays them through `MatchEngine`, which rebuilds bot memory too and refuses anything illegal. A recorded draw cannot be re-rolled by closing the app.
 - Saved after every move, not only on pause: Android can end the app without a callback (artifacts/research/save-resume-research.md). Match and score share one file, so finishing a match clears it and counts it in the same write.
 - Settings validated against the variants matrix before applying: unknown enum values fall back to defaults with WARN; combinations that would break invariants rejected at validation time, not mid-match.

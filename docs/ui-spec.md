@@ -58,7 +58,7 @@ Shown between two different human players, including the last handover; once the
 Outcome banner, everyone in finish order with points (never 0 or less, game-rules.md §5), the Bhabhi row in red, trick count, duration. Play Again (next dealer), Restart (same dealer), Home.
 
 ## Score / profile
-Name, avatar, then tiles in this order: winning % (one decimal when needed), wins / games, points, current streak (the label says winning or losing), longest winning streak, longest losing streak, times Bhabhi, conceded. A note says that a safe finish is a win and only solo games count. Reset with confirmation.
+Name, avatar, then tiles in this order: winning % (one decimal when needed), wins / games, points, current streak (the label says winning or losing), longest winning streak, longest losing streak, times Bhabhi, conceded. A note says that a safe finish is a win and only solo games count. Reset with confirmation. The page shows the offline score; an Online tab comes with online play, not before.
 
 ## Settings
 Name and avatar colour at the top (same as on Score; the name is your seat in solo). Language (Hinglish, English, हिन्दी), table theme, sound, vibration, show legal cards, trick 1 protected, strict A♠ lead, take from left, loser label (Bhabhi, Pabho, Donkey), four-colour deck, last-card rule (Waste draw / Neighbour draw / Free escape: three choices, not the toggle in the image), handedness (Play button side), reduce motion, speed 1x/2x. Changes apply at once and are saved. Rule changes apply from the next match. The last button opens the privacy policy (not in the in-game menu).

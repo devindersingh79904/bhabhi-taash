@@ -19,6 +19,7 @@ namespace Bhabhi.UI.Screens
         public override VisualElement Build()
         {
             PlayerProfile p = App.Data.Profile;
+            ScoreCard score = p.Score(ScoreMode.Offline);
             bool four = App.Data.Settings.FourColorDeck;
             var king = new CardView(new Card(Suit.Hearts, Rank.King), four, "home-card");
             var ace = new CardView(new Card(Suit.Spades, Rank.Ace), four, "home-card");
@@ -33,8 +34,8 @@ namespace Bhabhi.UI.Screens
                 cards,
                 Ui.Box("panel row",
                     Avatar(App.PlayerName, p.Avatar),
-                    Ui.Box("profile-text", Ui.Text(App.PlayerName, "heading"), Ui.Text(T("winRate", ScoreScreen.WinPercent(p)), "caption")),
-                    Ui.Text(T("points", p.Points), "heading gold")),
+                    Ui.Box("profile-text", Ui.Text(App.PlayerName, "heading"), Ui.Text(T("winRate", ScoreScreen.WinPercent(score)), "caption")),
+                    Ui.Text(T("points", score.Points), "heading gold")),
                 Ui.Box("stack",
                     Ui.Button(T("playSolo"), "btn-primary", () => App.Play(false)),
                     Ui.Button(T("playFamily"), "btn-light", () => App.Play(true)),
@@ -287,10 +288,15 @@ namespace Bhabhi.UI.Screens
 
     internal sealed class ScoreScreen : AppScreen
     {
-        public ScoreScreen(App app) : base(app) { }
+        private readonly ScoreMode _mode;
+
+        public ScoreScreen(App app, ScoreMode mode) : base(app)
+        {
+            _mode = mode;
+        }
 
         /// <summary>One decimal only when it is needed: 0, 66.7, 100.</summary>
-        public static string WinPercent(PlayerProfile p) => p.WinPercent().ToString("0.#", CultureInfo.InvariantCulture);
+        public static string WinPercent(ScoreCard score) => score.WinPercent().ToString("0.#", CultureInfo.InvariantCulture);
 
         /// <summary>Name and avatar colour. The name is the player's seat name in solo matches.</summary>
         public static VisualElement ProfilePanel(App app)
@@ -330,7 +336,7 @@ namespace Bhabhi.UI.Screens
 
         public override VisualElement Build()
         {
-            PlayerProfile p = App.Data.Profile;
+            ScoreCard p = App.Data.Profile.Score(_mode);
             string label = T(App.Data.Settings.LoserLabel.ToString());
             return Ui.Box("screen",
                 Ui.Header(T("back"), T("score"), OnBack),
@@ -353,9 +359,9 @@ namespace Bhabhi.UI.Screens
 
         private void ConfirmReset() => Ui.Dialog(App.Root, T("resetScore"), T("resetBody"), T("reset"), "btn-danger", () =>
         {
-            App.Data.Profile.ResetStats();
+            App.Data.Profile.Score(_mode).Reset();
             App.Save();
-            App.ShowScore();
+            App.ShowScore(_mode);
         }, T("cancel"));
     }
 

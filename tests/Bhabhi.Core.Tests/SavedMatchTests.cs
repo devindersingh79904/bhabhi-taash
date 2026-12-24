@@ -21,9 +21,9 @@ namespace Bhabhi.Core.Tests
         private static SavedMatch ThroughFile(SavedMatch match)
         {
             var data = new SaveData { Match = match };
-            data.Profile.Points = 7;
+            data.Profile.Score(ScoreMode.Offline).Points = 7;
             Assert.That(SaveCodec.TryDecode(SaveCodec.Encode(data), out SaveData loaded), Is.True);
-            Assert.That(loaded.Profile.Points, Is.EqualTo(7));
+            Assert.That(loaded.Profile.Score(ScoreMode.Offline).Points, Is.EqualTo(7));
             Assert.That(loaded.Match, Is.Not.Null);
             return loaded.Match;
         }
@@ -167,12 +167,12 @@ namespace Bhabhi.Core.Tests
             using var s = new GameSession(new MatchSettings(4), Seats("HBBB"), new SeededRandomSource(1));
             Step(s, new SeededRandomSource(1));
             var data = new SaveData { Match = s.Save(5) };
-            data.Profile.Points = 9;
+            data.Profile.Score(ScoreMode.Offline).Points = 9;
             string text = SaveCodec.Encode(data);
             Assert.That(text, Does.Contain(from));
             var ignored = new List<string>();
             Assert.That(SaveCodec.TryDecode(Resign(text.Replace(from, to)), out SaveData loaded, ignored), Is.True);
-            Assert.That((loaded.Match, loaded.Profile.Points), Is.EqualTo(((SavedMatch)null, 9)));
+            Assert.That((loaded.Match, loaded.Profile.Score(ScoreMode.Offline).Points), Is.EqualTo(((SavedMatch)null, 9)));
             Assert.That(ignored, Is.EqualTo(new[] { "match" }));
         }
 

@@ -153,7 +153,7 @@ namespace Bhabhi.PlayTests
             }
             Assert.That(captured, Is.True);
             Assert.That(_app.CurrentScreen, Is.InstanceOf<ResultScreen>());
-            Assert.That(_app.Data.Profile.GamesPlayed, Is.EqualTo(1));
+            Assert.That(_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, Is.EqualTo(1));
             yield return Capture($"result-{players}p");
             _app.ShowScore();
             yield return Capture($"score-after-{players}p");
@@ -222,7 +222,7 @@ namespace Bhabhi.PlayTests
             yield return null;
             Click(Strings.Get("home"));
             Assert.That(_app.CurrentScreen, Is.InstanceOf<HomeScreen>());
-            Assert.That(_app.Data.Profile.GamesPlayed, Is.Zero);
+            Assert.That(_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, Is.Zero);
             Click(Strings.Get("playSolo"));
             yield return Capture("resume-hindi");
             Click(Strings.Get("resumeYes"));
@@ -257,7 +257,7 @@ namespace Bhabhi.PlayTests
             string before = Cards(Session);
             int trick = Session.Engine.TrickNumber;
             yield return KillAndReopen();
-            Assert.That(_app.Data.Profile.GamesPlayed, Is.Zero);
+            Assert.That(_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, Is.Zero);
 
             Click(Strings.Get("playSolo"));
             Assert.That(_app.Root.Q("dialog"), Is.Not.Null);
@@ -278,9 +278,9 @@ namespace Bhabhi.PlayTests
                 if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
                 yield return null;
             }
-            Assert.That((_app.Data.Profile.GamesPlayed, _app.Data.Match), Is.EqualTo((1, (SavedMatch)null)));
+            Assert.That((_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, _app.Data.Match), Is.EqualTo((1, (SavedMatch)null)));
             yield return KillAndReopen();
-            Assert.That(_app.Data.Profile.GamesPlayed, Is.EqualTo(1));
+            Assert.That(_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, Is.EqualTo(1));
             Click(Strings.Get("playSolo"));
             Assert.That(_app.CurrentScreen, Is.InstanceOf<SetupScreen>(), "a finished match is not offered again");
         }
@@ -298,13 +298,13 @@ namespace Bhabhi.PlayTests
                 if (!Session.Engine.IsOver) yield return null;
             }
             int loser = Session.Engine.Result.LoserSeat;
-            Assert.That(_app.Data.Profile.GamesPlayed, Is.Zero);
+            Assert.That(_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, Is.Zero);
             yield return KillAndReopen();
             Click(Strings.Get("playSolo"));
             Click(Strings.Get("resumeYes"));
             Assert.That(Session.Engine.Result.LoserSeat, Is.EqualTo(loser));
             yield return Until(() => _app.CurrentScreen is ResultScreen);
-            Assert.That(_app.Data.Profile.GamesPlayed, Is.EqualTo(1));
+            Assert.That(_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, Is.EqualTo(1));
         }
 
         [UnityTest]
@@ -320,11 +320,11 @@ namespace Bhabhi.PlayTests
             Click(Strings.Get("newGame"));
             Assert.That(_app.CurrentScreen, Is.InstanceOf<SetupScreen>());
             _app.Back();
-            Assert.That((_app.Data.Profile.GamesPlayed, _app.Data.Match == null), Is.EqualTo((0, false)), "still saved");
+            Assert.That((_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, _app.Data.Match == null), Is.EqualTo((0, false)), "still saved");
             Click(Strings.Get("playSolo"));
             Click(Strings.Get("newGame"));
             Click(Strings.Get("start"));
-            Assert.That((_app.Data.Profile.GamesPlayed, _app.Data.Profile.Conceded), Is.EqualTo((1, 1)));
+            Assert.That((_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, _app.Data.Profile.Score(ScoreMode.Offline).Conceded), Is.EqualTo((1, 1)));
             Assert.That(Session.HasStarted, Is.False);
         }
 
@@ -355,14 +355,14 @@ namespace Bhabhi.PlayTests
         public IEnumerator AMatchThatCannotBeReadIsDroppedAndTheScoreStays()
         {
             yield return Launch(waitScale: 0.02f);
-            _app.Data.Profile.Points = 8;
+            _app.Data.Profile.Score(ScoreMode.Offline).Points = 8;
             yield return StartGame("HBBB", 3);
             SavedMatch m = _app.Data.Match;
             _app.ShowHome();
             _app.Data.Match = new SavedMatch(m.Settings, m.Seats, m.Hands.Reverse(), m.Hands[0].Select(c => (Card?)c), m.Draws, 0);
             Click(Strings.Get("playSolo"));
             Assert.That(_app.CurrentScreen, Is.InstanceOf<SetupScreen>());
-            Assert.That((_app.Data.Match, _app.Data.Profile.Points), Is.EqualTo(((SavedMatch)null, 8)));
+            Assert.That((_app.Data.Match, _app.Data.Profile.Score(ScoreMode.Offline).Points), Is.EqualTo(((SavedMatch)null, 8)));
         }
 
         [UnityTest]
@@ -427,7 +427,8 @@ namespace Bhabhi.PlayTests
             _pixelScale = width == 360 ? 3 : 2;
             yield return Launch(width, width == 360 ? 640 : 1280, 0.3f);
             PlayerProfile p = _app.Data.Profile;
-            (p.Name, p.GamesPlayed, p.Escapes, p.Points) = ("Asha", 12, 9, 34);
+            ScoreCard score = p.Score(ScoreMode.Offline);
+            (p.Name, score.GamesPlayed, score.Escapes, score.Points) = ("Asha", 12, 9, 34);
             _app.ShowHome();
             yield return Capture($"store-{kind}-1-home");
             _app.ShowSetup(true);
@@ -512,7 +513,7 @@ namespace Bhabhi.PlayTests
                 Assert.That(Session.Engine.Settings.DealerSeat, Is.EqualTo(first.Engine.Settings.DealerSeat));
                 Assert.That(Enumerable.Range(0, 4).Select(s => Session.Engine.HandOf(s).Count), Is.All.EqualTo(13));
                 Assert.That((Session.Engine.Trick.Count, Session.Engine.WasteCount, Session.Engine.TrickNumber), Is.EqualTo((0, 0, 1)));
-                Assert.That((_app.Data.Profile.GamesPlayed, _app.Data.Profile.Conceded), Is.EqualTo((1, 1)));
+                Assert.That((_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, _app.Data.Profile.Score(ScoreMode.Offline).Conceded), Is.EqualTo((1, 1)));
                 Assert.That(ids.Count, Is.EqualTo(2), "each match has its own log id");
             }
             finally
@@ -575,7 +576,7 @@ namespace Bhabhi.PlayTests
             int dealer = finished.Engine.Settings.DealerSeat;
             Assert.That(Session.Engine.Settings.DealerSeat, Is.EqualTo(key == "restart" ? dealer : (dealer + 1) % 4));
             result.Leave(() => Assert.Fail("a second tap must do nothing"));
-            Assert.That(_app.Data.Profile.GamesPlayed, Is.EqualTo(1));
+            Assert.That(_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, Is.EqualTo(1));
         }
 
         [UnityTest]
@@ -624,7 +625,7 @@ namespace Bhabhi.PlayTests
             yield return Launch(360, 640);
             _app.Data.Settings.Language = language;
             _app.ApplySettings();
-            PlayerProfile p = _app.Data.Profile;
+            ScoreCard p = _app.Data.Profile.Score(ScoreMode.Offline);
             (p.GamesPlayed, p.Escapes, p.BhabhiCount, p.Conceded, p.Points) = (1203, 802, 390, 11, 2719);
             (p.WinStreak, p.BestStreak, p.LossStreak, p.WorstStreak) = (0, 12, 10, 14);
             string[] Shown(string style) => _app.Root.Query<Label>(className: style).ToList().Select(l => l.text).ToArray();
@@ -640,7 +641,7 @@ namespace Bhabhi.PlayTests
             Assert.That(Shown("stat-value")[3], Is.EqualTo("4"));
             Assert.That(Shown("caption"), Has.Member(Strings.Get("streakWin")));
 
-            p.ResetStats();
+            p.Reset();
             _app.ShowScore();
             yield return null;
             Assert.That(Shown("stat-value"), Is.EqualTo(new[] { "0%", "0 / 0", Strings.Get("points", 0), "0", "0", "0", "0", "0" }));
@@ -874,7 +875,7 @@ namespace Bhabhi.PlayTests
             _app.Back();
             Click(Strings.Get("home"));
             Click(Strings.Get("leaveYes"));
-            Assert.That((_app.Data.Profile.GamesPlayed, _app.Data.Profile.Escapes, _app.Data.Profile.Conceded), Is.EqualTo((1, 1, 0)));
+            Assert.That((_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, _app.Data.Profile.Score(ScoreMode.Offline).Escapes, _app.Data.Profile.Score(ScoreMode.Offline).Conceded), Is.EqualTo((1, 1, 0)));
         }
 
         [UnityTest]

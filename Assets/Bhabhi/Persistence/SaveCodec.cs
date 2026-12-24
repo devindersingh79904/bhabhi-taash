@@ -25,15 +25,20 @@ namespace Bhabhi.Persistence
             void Add(string key, object value) => body.Append(key).Append('=').Append(Convert.ToString(value, CultureInfo.InvariantCulture)).Append('\n');
             Add("name", p.Name);
             Add("avatar", p.Avatar);
-            Add("games", p.GamesPlayed);
-            Add("escapes", p.Escapes);
-            Add("bhabhi", p.BhabhiCount);
-            Add("streak", p.WinStreak);
-            Add("bestStreak", p.BestStreak);
-            Add("lossStreak", p.LossStreak);
-            Add("worstStreak", p.WorstStreak);
-            Add("conceded", p.Conceded);
-            Add("points", p.Points);
+            foreach (KeyValuePair<ScoreMode, ScoreCard> score in p.Scores)
+            {
+                string prefix = ScorePrefix(score.Key);
+                ScoreCard c = score.Value;
+                Add(prefix + "games", c.GamesPlayed);
+                Add(prefix + "escapes", c.Escapes);
+                Add(prefix + "bhabhi", c.BhabhiCount);
+                Add(prefix + "streak", c.WinStreak);
+                Add(prefix + "bestStreak", c.BestStreak);
+                Add(prefix + "lossStreak", c.LossStreak);
+                Add(prefix + "worstStreak", c.WorstStreak);
+                Add(prefix + "conceded", c.Conceded);
+                Add(prefix + "points", c.Points);
+            }
             Add("language", s.Language);
             Add("theme", s.Theme);
             Add("hand", s.Handedness);
@@ -71,15 +76,20 @@ namespace Bhabhi.Persistence
             PlayerProfile p = data.Profile;
             p.Name = v.Text("name", p.Name);
             p.Avatar = v.Count("avatar");
-            p.GamesPlayed = v.Count("games");
-            p.Escapes = v.Count("escapes");
-            p.BhabhiCount = v.Count("bhabhi");
-            p.WinStreak = v.Count("streak");
-            p.BestStreak = v.Count("bestStreak");
-            p.LossStreak = v.Count("lossStreak");
-            p.WorstStreak = v.Count("worstStreak");
-            p.Conceded = v.Count("conceded");
-            p.Points = v.Count("points");
+            foreach (KeyValuePair<ScoreMode, ScoreCard> score in p.Scores)
+            {
+                string prefix = ScorePrefix(score.Key);
+                ScoreCard c = score.Value;
+                c.GamesPlayed = v.Count(prefix + "games");
+                c.Escapes = v.Count(prefix + "escapes");
+                c.BhabhiCount = v.Count(prefix + "bhabhi");
+                c.WinStreak = v.Count(prefix + "streak");
+                c.BestStreak = v.Count(prefix + "bestStreak");
+                c.LossStreak = v.Count(prefix + "lossStreak");
+                c.WorstStreak = v.Count(prefix + "worstStreak");
+                c.Conceded = v.Count(prefix + "conceded");
+                c.Points = v.Count(prefix + "points");
+            }
 
             GameSettings s = data.Settings;
             s.Language = v.Enum("language", s.Language);
@@ -103,6 +113,9 @@ namespace Bhabhi.Persistence
             if (data.Match == null) ignored?.Add("match");
             return true;
         }
+
+        /// <summary>Offline has no prefix because its keys are older than the other modes.</summary>
+        private static string ScorePrefix(ScoreMode mode) => mode == ScoreMode.Offline ? string.Empty : mode.ToString().ToLowerInvariant() + ".";
 
         private static string Checksum(string text)
         {

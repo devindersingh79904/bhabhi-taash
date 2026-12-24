@@ -188,7 +188,9 @@ namespace Bhabhi.UI
 
         public void ShowRules() => Show(new RulesScreen(this));
 
-        public void ShowScore() => Show(new ScoreScreen(this));
+        public void ShowScore() => ShowScore(ScoreMode.Offline);
+
+        internal void ShowScore(ScoreMode mode) => Show(new ScoreScreen(this, mode));
 
         public void ShowSettings() => Show(new SettingsScreen(this));
 
@@ -301,12 +303,12 @@ namespace Bhabhi.UI
             Show(new ResultScreen(this, session.Seats, session.Engine.Result, duration, session.IsPassAndPlay));
         }
 
-        /// <summary>Only solo matches count towards the profile. The human always sits in seat 0.</summary>
+        /// <summary>Only solo matches count, towards the offline score. The human always sits in seat 0.</summary>
         internal void RecordResult(GameSession session)
         {
             if (!session.Engine.IsOver) return;
             Data.Match = null;
-            if (!session.IsPassAndPlay) Data.Profile.Record(session.Engine.Result, 0);
+            if (!session.IsPassAndPlay) Data.Profile.Score(ScoreMode.Offline).Record(session.Engine.Result, 0);
             Save();
         }
 

@@ -37,7 +37,7 @@ namespace Bhabhi.Core.Tests
         [Test]
         public void StatsSeparateEscapesLossesAndConcessions()
         {
-            var p = new PlayerProfile();
+            var p = new ScoreCard();
             p.Record(Result(3), 0);
             p.Record(Result(3), 0);
             p.Record(Result(0), 0);
@@ -49,7 +49,7 @@ namespace Bhabhi.Core.Tests
         [Test]
         public void StreaksCountWinsAndLossesAndKeepTheLongest()
         {
-            var p = new PlayerProfile();
+            var p = new ScoreCard();
             Assert.That(p.WinPercent(), Is.Zero, "no games yet");
             void Play(string games)
             {
@@ -71,12 +71,12 @@ namespace Bhabhi.Core.Tests
         public void ASaveFromBeforeLosingStreaksKeepsItsScore()
         {
             var d = new SaveData();
-            d.Profile.Record(Result(3), 0);
+            d.Profile.Score(ScoreMode.Offline).Record(Result(3), 0);
             string old = string.Join("\n", SaveCodec.Encode(d).Split('\n').Where(l => !l.StartsWith("lossStreak") && !l.StartsWith("worstStreak") && !l.StartsWith("checksum")));
             uint hash = 2166136261;
             foreach (byte b in System.Text.Encoding.UTF8.GetBytes(old)) hash = unchecked((hash ^ b) * 16777619);
             Assert.That(SaveCodec.TryDecode(old + "checksum=" + hash.ToString("x8") + "\n", out SaveData back));
-            Assert.That(new[] { back.Profile.GamesPlayed, back.Profile.Escapes, back.Profile.BestStreak, back.Profile.LossStreak, back.Profile.WorstStreak },
+            Assert.That(new[] { back.Profile.Score(ScoreMode.Offline).GamesPlayed, back.Profile.Score(ScoreMode.Offline).Escapes, back.Profile.Score(ScoreMode.Offline).BestStreak, back.Profile.Score(ScoreMode.Offline).LossStreak, back.Profile.Score(ScoreMode.Offline).WorstStreak },
                 Is.EqualTo(new[] { 1, 1, 1, 0, 0 }));
         }
 
@@ -85,11 +85,13 @@ namespace Bhabhi.Core.Tests
         {
             var d = new SaveData();
             int next = 1;
-            foreach (object part in new object[] { d.Profile, d.Settings })
-                foreach (PropertyInfo p in part.GetType().GetProperties()) p.SetValue(part, Different(p, p.GetValue(part), next++));
+            foreach (object part in new object[] { d.Profile, d.Settings }.Concat(d.Profile.Scores.Values))
+                foreach (PropertyInfo p in part.GetType().GetProperties().Where(p => p.CanWrite)) p.SetValue(part, Different(p, p.GetValue(part), next++));
             Assert.That(new FileSaveStore(_path).Save(d));
             SaveData back = new FileSaveStore(_path).Load();
-            foreach (PropertyInfo p in typeof(PlayerProfile).GetProperties()) Assert.That(p.GetValue(back.Profile), Is.EqualTo(p.GetValue(d.Profile)), p.Name);
+            foreach (PropertyInfo p in typeof(PlayerProfile).GetProperties().Where(p => p.CanWrite)) Assert.That(p.GetValue(back.Profile), Is.EqualTo(p.GetValue(d.Profile)), p.Name);
+            foreach (ScoreMode mode in Enum.GetValues(typeof(ScoreMode)))
+                foreach (PropertyInfo p in typeof(ScoreCard).GetProperties()) Assert.That(p.GetValue(back.Profile.Score(mode)), Is.EqualTo(p.GetValue(d.Profile.Score(mode))), mode + " " + p.Name);
             foreach (PropertyInfo p in typeof(GameSettings).GetProperties()) Assert.That(p.GetValue(back.Settings), Is.EqualTo(p.GetValue(d.Settings)), p.Name);
         }
 
@@ -107,20 +109,47 @@ namespace Bhabhi.Core.Tests
         public void NegativePointsFromOlderVersionsBecomeZero()
         {
             var d = new SaveData();
-            d.Profile.Points = -9;
+            d.Profile.Score(ScoreMode.Offline).Points = -9;
             new FileSaveStore(_path).Save(d);
-            Assert.That(new FileSaveStore(_path).Load().Profile.Points, Is.Zero);
+            Assert.That(new FileSaveStore(_path).Load().Profile.Score(ScoreMode.Offline).Points, Is.Zero);
         }
 
         [Test]
         public void ResetClearsStatsButKeepsIdentity()
         {
-            var p = new PlayerProfile { Name = "Asha", Avatar = 2 };
+            var profile = new PlayerProfile { Name = "Asha", Avatar = 2 };
+            ScoreCard p = profile.Score(ScoreMode.Offline);
             p.Record(Result(3), 0);
             p.Record(Result(0), 0);
-            p.ResetStats();
-            Assert.That((p.Name, p.Avatar), Is.EqualTo(("Asha", 2)));
+            p.Reset();
+            Assert.That((profile.Name, profile.Avatar), Is.EqualTo(("Asha", 2)));
             Assert.That(new[] { p.GamesPlayed, p.Escapes, p.BhabhiCount, p.Conceded, p.WinStreak, p.BestStreak, p.LossStreak, p.WorstStreak, p.Points }, Is.All.Zero);
+        }
+
+        [Test]
+        public void EachModeKeepsItsOwnScore()
+        {
+            var d = new SaveData();
+            ScoreCard offline = d.Profile.Score(ScoreMode.Offline), online = d.Profile.Score(ScoreMode.Online);
+            offline.Record(Result(3), 0);
+            Assert.That((offline.GamesPlayed, online.GamesPlayed), Is.EqualTo((1, 0)));
+            online.Record(Result(3), 0);
+            online.Record(Result(0), 0);
+            offline.Reset();
+            Assert.That((offline.GamesPlayed, online.GamesPlayed), Is.EqualTo((0, 2)));
+        }
+
+        /// <summary>The save layout from before scores were split by mode. Never change this text.</summary>
+        [Test]
+        public void ASaveFromBeforeModesBecomesTheOfflineScore()
+        {
+            const string old = "bhabhi-save=1\nname=Asha\navatar=2\ngames=12\nescapes=9\nbhabhi=2\nstreak=0\nbestStreak=5\nlossStreak=1\nworstStreak=2\nconceded=1\npoints=34\nlanguage=English\nchecksum=9ad616f7\n";
+            Assert.That(SaveCodec.TryDecode(old, out SaveData back));
+            ScoreCard p = back.Profile.Score(ScoreMode.Offline);
+            Assert.That(back.Profile.Name, Is.EqualTo("Asha"));
+            Assert.That(new[] { p.GamesPlayed, p.Escapes, p.BhabhiCount, p.WinStreak, p.BestStreak, p.LossStreak, p.WorstStreak, p.Conceded, p.Points },
+                Is.EqualTo(new[] { 12, 9, 2, 0, 5, 1, 2, 1, 34 }));
+            Assert.That(typeof(ScoreCard).GetProperties().Select(x => x.GetValue(back.Profile.Score(ScoreMode.Online))), Is.All.EqualTo(0));
         }
 
         [Test]
@@ -140,7 +169,7 @@ namespace Bhabhi.Core.Tests
         [Test]
         public void SomeoneElseConcedingIsNotAnEscape()
         {
-            var p = new PlayerProfile { WinStreak = 2 };
+            var p = new ScoreCard { WinStreak = 2 };
             p.Record(new MatchResult(2, EndReason.Conceded, new int[0], 3, 4), 0);
             Assert.That(new[] { p.GamesPlayed, p.Escapes, p.WinStreak, p.Conceded, p.BhabhiCount }, Is.EqualTo(new[] { 1, 0, 2, 0, 0 }));
         }
@@ -204,7 +233,7 @@ namespace Bhabhi.Core.Tests
         {
             Directory.CreateDirectory(_dir);
             File.WriteAllText(_path, content);
-            Assert.That(new FileSaveStore(_path).Load().Profile.GamesPlayed, Is.Zero);
+            Assert.That(new FileSaveStore(_path).Load().Profile.Score(ScoreMode.Offline).GamesPlayed, Is.Zero);
         }
 
         [Test]
@@ -212,16 +241,16 @@ namespace Bhabhi.Core.Tests
         {
             var store = new FileSaveStore(_path);
             var d = new SaveData();
-            d.Profile.GamesPlayed = 1;
+            d.Profile.Score(ScoreMode.Offline).GamesPlayed = 1;
             store.Save(d);
-            d.Profile.GamesPlayed = 2;
-            store.Save(d);
-            File.WriteAllText(_path, "junk");
-            Assert.That(store.Load().Profile.GamesPlayed, Is.EqualTo(1));
-            d.Profile.GamesPlayed = 3;
+            d.Profile.Score(ScoreMode.Offline).GamesPlayed = 2;
             store.Save(d);
             File.WriteAllText(_path, "junk");
-            Assert.That(store.Load().Profile.GamesPlayed, Is.EqualTo(1));
+            Assert.That(store.Load().Profile.Score(ScoreMode.Offline).GamesPlayed, Is.EqualTo(1));
+            d.Profile.Score(ScoreMode.Offline).GamesPlayed = 3;
+            store.Save(d);
+            File.WriteAllText(_path, "junk");
+            Assert.That(store.Load().Profile.Score(ScoreMode.Offline).GamesPlayed, Is.EqualTo(1));
         }
 
         [Test]
