@@ -45,10 +45,10 @@ Take-from-left is not a state; it is a command allowed only while `AwaitingLead`
 ## 4. Special Mechanics
 ### 4.1 Last-card escape modes ("Cannot Escape with Power")
 Setting `LastCardMode ∈ {WasteDraw, NeighborDraw, FreeEscape}` (research §2 row "Last Card Power Win"; MVP default `WasteDraw`). A player may not escape by winning a clean trick with their final card; instead, **before the completed trick joins the waste**:
-1. Draw 1 random card from the shuffled prior waste pile — **excluding the just-completed trick's cards**; then lead the drawn card (FreeEscape mode: skip draw, escape normally).
+1. Draw 1 random card from the shuffled prior waste pile — **excluding the just-completed trick's cards**; then lead the drawn card (FreeEscape mode: skip the draw and escape while at least two opponents still hold cards; with one opponent left, draw as in WasteDraw).
 2. **Empty-waste fallback** (prior waste empty after exclusion): `NeighborDraw`/default → draw 1 random card from immediate left active neighbor; if none available → player escapes and lead passes clockwise.
 
-3. The drawn card must be led, so take-from-left is not available on that lead.
+3. The drawn card must be led, so take-from-left is not available on that lead. If it wins a clean trick again, repeat the draw; if it is beaten, the player is safe; on a thulla they pick up as usual (two players left: they lose, §5).
 4. If every other player emptied on the same trick, the power holder is the Bhabhi, in every mode and at any player count.
 
 ### 4.2 Take-from-Left
@@ -59,7 +59,7 @@ Setting `LastCardMode ∈ {WasteDraw, NeighborDraw, FreeEscape}` (research §2 r
 
 ## 5. Escape Order, Points & Termination
 - Escape timing: evaluated **only** at trick resolution or take-from-left — never mid-trick. Reaching 0 cards without holding next lead ⇒ `SAFE #N`, N = finish order, assigned once and monotonically increasing (I8). Players who empty on the same trick are ranked clockwise from the power holder.
-- Points (ref-rules.png copy, ranks-based): **1st +3, 2nd +2, 3rd +1; loser −3**. Later ranks score 0. On a concede the conceding player is the loser and unfinished players score 0. Loser label default `Bhabhi`; **configurable** (`Pabho`/`Donkey`) per research §2 "Loser Title" toggle. Conceded games count as lost (copy line: Restart / beech me menu: Game lost (conceded) count hoga).
+- Points (ref-rules.png copy, ranks-based): **1st safe +N (number of players), each next one less, loser +1**, so nobody ever scores 0 or less (product decision 2026-12-24, replaces +3/+2/+1/−3 in ref-rules.png). On a concede the conceding player is the loser (+1) and unfinished players score +2. Loser label default `Bhabhi`; **configurable** (`Pabho`/`Donkey`) per research §2 "Loser Title" toggle. Conceded games count as lost (copy line: Restart / beech me menu: Game lost (conceded) count hoga).
 - 2-player endgame fast-loss (Pagat, research §1.5): A leads final card, B follows lower same-suit with 0 left simultaneously → A loses immediately; if B still has cards after waste-drawn lead: B higher ⇒ A escapes/B is Bhabhi; B void (thulla) on that lead ⇒ A loses immediately (loop prevention). The thulla rule applies to any drawn lead, from waste or neighbour.
 - **Termination**: match ends when exactly one player still holds cards → that player is the loser/Bhabhi label. Headless sims additionally abort any match exceeding a cycle cap (>500 tricks) as a rule-regression failure (never valid under these rules).
 
@@ -90,7 +90,7 @@ Setting `LastCardMode ∈ {WasteDraw, NeighborDraw, FreeEscape}` (research §2 r
 
 ## Open Items (flagged contradictions/ambiguities — pending product decisions)
 - Q3 closed: every hand has at least 8 cards on trick 1, so a last-card win cannot happen there.
-- Q2 closed: ranks beyond 3 score 0.
+- Q2 closed: every rank scores, see §5.
 - Q4 closed: the app plays single rounds and keeps a running score. The letters match (B-H-A-B-H-I) is not part of version 1.
 
 ## 8. Bots

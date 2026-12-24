@@ -14,6 +14,7 @@ using Bhabhi.Haptics;
 using Bhabhi.Persistence;
 using Bhabhi.UI.Screens;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace Bhabhi.UI
@@ -26,6 +27,7 @@ namespace Bhabhi.UI
         private const float ContentWidthDp = 560;
         private const float ContentHeightDp = 800;
         private const float BaselineDpi = 160;
+        private const float KeyboardClosingSeconds = 0.4f;
 
         private static readonly Color32[] AvatarColours =
         {
@@ -33,6 +35,8 @@ namespace Bhabhi.UI
             new Color32(0x1D, 0x4E, 0xD8, 255), new Color32(0xBE, 0x18, 0x5D, 255), new Color32(0x47, 0x55, 0x69, 255),
         };
 
+        // Android reports its Back button as Escape, pressed and released at once. Polling the key misses the first such press.
+        private readonly InputAction _back = new InputAction(binding: "<Keyboard>/escape");
         private AppConfig _config;
         private ISaveStore _store;
         private PanelSettings _panel;
@@ -44,12 +48,17 @@ namespace Bhabhi.UI
         private bool _firstSeatIsProfile;
         private Rect _lastSafeArea;
         private Vector2Int _lastSize;
+        private float _keyboardHeight;
+        private float _keyboardSeen = float.NegativeInfinity;
 
         /// <summary>Overrides the save location (used by automated tests).</summary>
         public static string SavePathOverride { get; set; }
 
         /// <summary>Renders into a texture at 1 dp per pixel times this scale (used by automated screenshots).</summary>
         public static RenderTexture CaptureTarget { get; set; }
+
+        /// <summary>Pixels covered by the on-screen keyboard (replaced by automated tests).</summary>
+        internal static Func<float> KeyboardHeight { get; set; } = OnScreenKeyboard.Height;
 
         /// <summary>Shortens pauses in automated tests.</summary>
         internal static float WaitScale { get; set; } = 1;
@@ -97,13 +106,19 @@ namespace Bhabhi.UI
             FitScreen();
             ShowHome();
             if (!Data.Settings.SeenIntro) ShowIntro();
+            _back.Enable();
         }
 
         private void Update()
         {
             _screen.Tick(Mathf.Min(Time.unscaledDeltaTime, Time.maximumDeltaTime));
-            if (Input.GetKeyDown(KeyCode.Escape)) Back();
+            float keyboard = KeyboardHeight();
+            if (keyboard > 0) _keyboardSeen = Time.unscaledTime;
+            if (_back.WasPerformedThisFrame()) BackPressed();
             if (Screen.safeArea != _lastSafeArea || _lastSize != new Vector2Int(Screen.width, Screen.height)) FitScreen();
+            if (Mathf.Approximately(keyboard, _keyboardHeight)) return;
+            _keyboardHeight = keyboard;
+            FitBottom();
         }
 
         private void OnApplicationFocus(bool focused)
@@ -120,9 +135,17 @@ namespace Bhabhi.UI
 
         private void OnDestroy()
         {
+            _back.Dispose();
             _screen?.Dispose();
             Ui.Pressed = null;
             if (_panel != null) Destroy(_panel);
+        }
+
+        /// <summary>Android closes the keyboard on Back and may already report it hidden; that press must not leave the page.</summary>
+        private void BackPressed()
+        {
+            if (Time.unscaledTime - _keyboardSeen > KeyboardClosingSeconds) Back();
+            else (_root.focusController?.focusedElement as VisualElement)?.Blur();
         }
 
         public void Back()
@@ -151,6 +174,8 @@ namespace Bhabhi.UI
         }
 
         public void ShowHome() => Show(new HomeScreen(this));
+
+        internal IReadOnlyList<string> RandomNames(int count) => PlayerNames.PickRandom(count, _config.CreateRandom(), PlayerName);
 
         public void ShowSetup(bool family) => Show(new SetupScreen(this, family));
 
@@ -243,10 +268,14 @@ namespace Bhabhi.UI
             float scale = ScaleFor(_lastSafeArea.width, _lastSafeArea.height, Screen.dpi);
             SetScale(scale);
             _safe.style.paddingTop = (Screen.height - _lastSafeArea.yMax) / scale;
-            _safe.style.paddingBottom = _lastSafeArea.yMin / scale;
+            FitBottom();
             _safe.style.paddingLeft = _lastSafeArea.xMin / scale;
             _safe.style.paddingRight = (Screen.width - _lastSafeArea.xMax) / scale;
         }
+
+        /// <summary>Keeps the page above the system bar, or above the keyboard while it is open.</summary>
+        private void FitBottom() =>
+            _safe.style.paddingBottom = Mathf.Max(CaptureTarget != null ? 0 : _lastSafeArea.yMin, _keyboardHeight) / _panel.scale;
 
         internal static float ScaleFor(float width, float height, float dpi)
         {

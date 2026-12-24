@@ -93,7 +93,7 @@ namespace Bhabhi.Editor
             PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { Icon("Icon") }, IconKind.Any);
 #if UNITY_ANDROID
             PlatformIcon[] icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive);
-            foreach (PlatformIcon icon in icons) icon.SetTextures(Icon("IconBackground"), Icon("IconForeground"));
+            foreach (PlatformIcon icon in icons) icon.SetTextures(Icon("IconBackground"), Icon("IconForeground"), Icon("IconMonochrome"));
             PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive, icons);
 #endif
         }

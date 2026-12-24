@@ -7,23 +7,24 @@ Images are in `artifacts/design/new/`. IDs are screens in Stitch project `105999
 |:--|:--|:--|
 | Home | `home.png` | `1ff273bacf0148eebe00282899be9fbe` |
 | Solo setup | `setup.png` | `78fb61a3715843549835f9bdf10860f9` |
-| Family setup | `family-setup.png` | `4cfacade041b449f8fc37caa5e93a46f` |
+| Family setup | `family-setup.png` | `5e484f3a65214254992068357acc6d94` |
 | Game table | `game.png` | `1f4018ccb0b04315afb956934d562e3b` |
 | Take from left | `game-take-from-left-modal.png` | `9df372ca3309483eadbd497a33f07812` |
 | Game table, five players | `game-5-players.png` | `96b9d7d7961f4e2a94e94665dbf0e4bb` |
 | Game table, six players | `game-6-players.png` | `d70fc8fbc5e94e7ab72e82afecd7a840` |
 | Privacy shield | `privacy-shield.png` | `ec721a79fddc4bb0b6af2b3d57a46372` |
-| Result | `result.png` | `a32b49a656464bfc98e5d7994a372c85` |
+| Result | `result.png` | `00334e9707d94fba94fa6764771ebdad` |
 | Score / profile | `score.png` | `33f9f2dfca9048c69027a41b4ffb24ec` |
 | Settings | `settings.png` | `d6ea886b734747eb814d1b6e7a4b0c5e` |
-| Rules | `rules.png` | `7f007af5c3ff4fd18f0755adcdc9f063` |
+| Rules | `rules.png` | `a6df7220b930400e80847af4bca5c078` |
 
 ## Home
 Title, profile card (name, safe rate, points), Play Solo, Family / Friends, then Rules, Score, Settings.
 
 ## Setup
-- Solo: 4/5/6 players, Easy/Medium/Hard, Start.
-- Family: 4/5/6 seats. **Each seat has a name field and a Human / Easy / Medium / Hard choice** (missing from the image, required by BHABI-11). At least 2 humans. Blank and duplicate names are resolved by `PlayerNames.Resolve`.
+- Solo: 4/5/6 players, Easy/Medium/Hard, Start. It never asks for names; each new match picks random opponent names (`PlayerNames.PickRandom`).
+- Family: 4/5/6 seats. **Each seat has a name field and a Human / Easy / Medium / Hard choice**. At least 2 humans. Blank and duplicate names are resolved by `PlayerNames.Resolve`. "Random names" fills every seat.
+- While the on-screen keyboard is open, the page ends above it and the field being typed in scrolls into view. Back closes the keyboard first, then the page.
 
 ## Game table
 - Seats sit on the oval, clockwise, local player at the bottom. The left neighbour is the next active seat clockwise.
@@ -41,7 +42,7 @@ Title, profile card (name, safe rate, points), Play Solo, Family / Friends, then
 Shown between two different human players, including the last handover; once the last human has the phone it is not shown again. Leaving the app hides a visible hand at once; the shield then shows before the next human can see cards. It shows the next player's name, the current trick and the waste count, and never a hand.
 
 ## Result
-Outcome banner, everyone in finish order with points, the Bhabhi row in red, trick count, duration. Play Again (next dealer), Restart (same dealer), Home.
+Outcome banner, everyone in finish order with points (never 0 or less, game-rules.md §5), the Bhabhi row in red, trick count, duration. Play Again (next dealer), Restart (same dealer), Home.
 
 ## Score / profile
 Name, avatar, points, games, safe finishes, Bhabhi count, conceded, safe rate, streak, reset with confirmation.
@@ -52,4 +53,3 @@ Language (Hinglish, English, हिन्दी), table theme, sound, vibration,
 ## Known faults in the images (do not copy)
 - `game.png`: hand unsorted, trick covers a seat, hint hidden behind a card.
 - `score.png`: exported with a white background; use the dark felt background.
-- `family-setup.png`: no Human / Bot choice.

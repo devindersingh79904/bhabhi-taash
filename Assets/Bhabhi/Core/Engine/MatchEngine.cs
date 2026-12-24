@@ -242,7 +242,9 @@ namespace Bhabhi.Core.Engine
                 return;
             }
 
-            bool drew = Settings.LastCardMode != LastCardMode.FreeEscape && DrawLastChanceCard(winner);
+            // Free escape needs at least two opponents left; against one, the winner must still draw.
+            bool mustDraw = Settings.LastCardMode != LastCardMode.FreeEscape || ActiveCount == 2;
+            bool drew = mustDraw && DrawLastChanceCard(winner);
             _waste.AddRange(cards);
             int leader = winner;
             if (!drew)
@@ -257,7 +259,7 @@ namespace Bhabhi.Core.Engine
         /// <summary>Draws from the prior waste (current trick excluded), falling back to the left neighbour.</summary>
         private bool DrawLastChanceCard(int seat)
         {
-            if (Settings.LastCardMode == LastCardMode.WasteDraw && _waste.Count > 0)
+            if (Settings.LastCardMode != LastCardMode.NeighborDraw && _waste.Count > 0)
             {
                 MoveRandomCard(_waste, _hands[seat]);
                 Log(LogLevel.INFO, $"last-card draw seat={seat} source=waste");
@@ -336,7 +338,7 @@ namespace Bhabhi.Core.Engine
         private void End(int loser, EndReason reason)
         {
             CurrentSeat = loser;
-            Result = new MatchResult(loser, reason, _escapeOrder.ToArray(), _completedTricks);
+            Result = new MatchResult(loser, reason, _escapeOrder.ToArray(), _completedTricks, _hands.Length);
             Log(reason == EndReason.TrickCap ? LogLevel.FATAL : LogLevel.INFO, $"match over loser={loser} reason={reason} tricks={_completedTricks}");
             Raise(new GameEvent(GameEventKind.MatchEnded, loser));
         }

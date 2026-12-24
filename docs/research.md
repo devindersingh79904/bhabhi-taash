@@ -30,7 +30,8 @@
 - **Last Card Waste Draw ("Cannot Escape with Power")**:
   - A player cannot escape by winning a clean trick with their final card.
   - Before the completed trick is added to waste, that player draws **1 random card from the shuffled prior waste pile** (excluding the just-completed trick) and **leads the drawn card**.
-  - **Empty-Waste Fallback**: If prior waste is empty, draw **1 random card from the immediate left active neighbor** (if unavailable, player escapes and lead passes clockwise).
+  - **Empty-Waste Fallback**: If prior waste is empty, draw **1 random card from the immediate left active neighbor** (if unavailable, player escapes and lead passes clockwise). Pagat does not cover an empty waste; this fallback is our decision.
+  - **Free Escape variant**: only with more than two players. With one opponent left, the player must draw from waste and lead ([Pagat](https://www.pagat.com/inflation/getaway.html), Variants; rechecked 2026-12-24).
 - **Take from Left (Before Trick Lead)**:
   - Before any trick's lead card is played, an active player may **long-press their immediate left active neighbor's seat** (+ confirmation modal) to take **ALL** cards from that neighbor.
   - The left neighbor drops to `0` cards and **escapes immediately**; check immediately whether `activePlayers.Count == 1`. (Disabled or warned at 2 active players, as taking opponent's cards causes instant loss.)

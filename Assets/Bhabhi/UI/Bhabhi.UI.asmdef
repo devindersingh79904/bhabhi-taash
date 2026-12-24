@@ -5,7 +5,8 @@
         "Bhabhi.Core",
         "Bhabhi.Persistence",
         "Bhabhi.Audio",
-        "Bhabhi.Haptics"
+        "Bhabhi.Haptics",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -39,9 +39,11 @@
 .switch-on { background-color: #F5C443; }
 .switch-on > .switch-knob { translate: 22px 0; background-color: #072416; }
 
-.field { height: 48px; margin: 0; flex-grow: 1; flex-basis: 0; font-size: 16px; }
+.field { height: 48px; margin: 0; flex-grow: 1; flex-basis: 0; font-size: 16px; --unity-cursor-color: #F5C443; --unity-selection-color: rgba(245,196,67,0.4); }
 .field > .unity-text-field__input { border-radius: 14px; border-width: 1px; border-color: rgba(255,253,248,0.3); background-color: rgba(0,0,0,0.35); color: #FFFDF8; padding: 0 12px; }
 .seat-row { flex-direction: row; margin-bottom: 8px; }
+.names-row { margin-top: 16px; align-items: center; }
+.names-row > .label { margin: 0; }
 .seat-kind { width: 104px; margin-left: 8px; height: 48px; font-size: 14px; padding: 0 4px; border-color: rgba(255,253,248,0.3); }
 
 .overlay { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgba(0,0,0,0.72); justify-content: center; align-items: center; padding: 24px; }

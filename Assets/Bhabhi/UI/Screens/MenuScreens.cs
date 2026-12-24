@@ -97,12 +97,12 @@ namespace Bhabhi.UI.Screens
 
     internal sealed class SetupScreen : AppScreen
     {
-        private static readonly string[] BotNames = { "Priya", "Ravi", "Kavita", "Arjun", "Simran" };
         private static readonly string[] Kinds = { "Human", "Easy", "Medium", "Hard" };
 
         private readonly bool _family;
         private readonly string[] _names = new string[6];
         private readonly int[] _kinds = { 0, 0, 2, 2, 2, 2 };
+        private readonly IReadOnlyList<string> _botNames;
         private int _players;
         private BotLevel _level = BotLevel.Medium;
         private VisualElement _options;
@@ -113,6 +113,7 @@ namespace Bhabhi.UI.Screens
             _family = family;
             _players = app.DefaultPlayers;
             _names[0] = app.PlayerName;
+            _botNames = app.RandomNames(_names.Length);
         }
 
         public override VisualElement Build()
@@ -151,7 +152,9 @@ namespace Bhabhi.UI.Screens
 
         private void FillSeats()
         {
-            _options.Add(Ui.Text(T("names"), "label"));
+            _options.Add(Ui.Box("seat-row names-row",
+                Ui.Text(T("names"), "label grow"),
+                Ui.Button(T("randomNames"), "btn-small btn-secondary", PickNames)));
             for (int i = 0; i < _players; i++)
             {
                 int seat = i;
@@ -172,13 +175,19 @@ namespace Bhabhi.UI.Screens
             _options.Add(Ui.Text(T("passInfo"), "caption"));
         }
 
-        private string DefaultName(int seat) => _kinds[seat] == 0 ? T("playerN", seat + 1) : BotNames[Math.Max(0, seat - 1)];
+        private void PickNames()
+        {
+            App.RandomNames(_names.Length).ToArray().CopyTo(_names, 0);
+            FillOptions();
+        }
+
+        private string DefaultName(int seat) => _kinds[seat] == 0 ? T("playerN", seat + 1) : _botNames[seat];
 
         private void Start()
         {
             if (!_family)
             {
-                IEnumerable<SeatConfig> bots = BotNames.Take(_players - 1).Select(n => SeatConfig.Computer(n, _level));
+                IEnumerable<SeatConfig> bots = _botNames.Take(_players - 1).Select(n => SeatConfig.Computer(n, _level));
                 App.StartMatch(new[] { SeatConfig.Human(App.PlayerName) }.Concat(bots).ToList());
                 return;
             }

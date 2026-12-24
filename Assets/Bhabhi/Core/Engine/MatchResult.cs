@@ -11,30 +11,30 @@ namespace Bhabhi.Core.Engine
         TrickCap,
     }
 
-    /// <summary>Final standing. Points follow game-rules.md §5: +3/+2/+1, later ranks 0, Bhabhi -3.</summary>
+    /// <summary>Final standing. Points follow game-rules.md §5: first safe gets one point per player, each next one less, Bhabhi 1.</summary>
     public sealed class MatchResult
     {
-        public const int LoserPoints = -3;
-
-        internal MatchResult(int loserSeat, EndReason reason, int[] escapeOrder, int tricksPlayed)
+        internal MatchResult(int loserSeat, EndReason reason, int[] escapeOrder, int tricksPlayed, int playerCount)
         {
             LoserSeat = loserSeat;
             Reason = reason;
             EscapeOrder = System.Array.AsReadOnly(escapeOrder);
             TricksPlayed = tricksPlayed;
+            PlayerCount = playerCount;
         }
 
         public int LoserSeat { get; }
         public EndReason Reason { get; }
         public IReadOnlyList<int> EscapeOrder { get; }
         public int TricksPlayed { get; }
+        public int PlayerCount { get; }
 
+        /// <summary>Never 0. Players still in when someone gives up share the place just above them.</summary>
         public int PointsFor(int seat)
         {
-            if (seat == LoserSeat) return LoserPoints;
             for (int i = 0; i < EscapeOrder.Count; i++)
-                if (EscapeOrder[i] == seat) return i < 3 ? 3 - i : 0;
-            return 0;
+                if (EscapeOrder[i] == seat) return PlayerCount - i;
+            return seat == LoserSeat ? 1 : 2;
         }
     }
 }

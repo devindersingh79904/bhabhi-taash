@@ -179,6 +179,47 @@ namespace Bhabhi.Core.Tests
         }
 
         [Test]
+        public void FreeEscapeStillDrawsWhenOneOpponentIsLeft()
+        {
+            MatchEngine g = Game("AH|3H 3C 4C|7H|8H", waste: "9D", mode: LastCardMode.FreeEscape);
+            Play(g, "AH", "3H", "7H", "8H");
+            Assert.That(g.IsOver, Is.False);
+            Assert.That(g.HandOf(0), Is.EqualTo(Cs("9D")));
+            Assert.That(g.CurrentSeat, Is.EqualTo(0));
+        }
+
+        [TestCase("AH|3H 3D 4C|7H 4D 6C|8H 5D 7C", "3D 4D 5D")]
+        [TestCase("AH|3H 3D 4C|7H|8H", "3D")]
+        public void DrawnLeadThatWinsAgainDrawsAgain(string hands, string replies)
+        {
+            MatchEngine g = Game(hands, waste: "9D");
+            Play(g, "AH", "3H", "7H", "8H", "9D");
+            Play(g, replies.Split(' '));
+            Assert.That(g.IsOver, Is.False);
+            Assert.That(g.CurrentSeat, Is.EqualTo(0));
+            Assert.That(g.HandOf(0), Has.Count.EqualTo(1));
+            Assert.That(Cs("AH 3H 7H 8H"), Does.Contain(g.HandOf(0)[0]), "the trick just played is excluded");
+        }
+
+        [Test]
+        public void LowerLastReplyToDrawnLeadMakesTheLeaderLose()
+        {
+            MatchEngine g = Game("AH|3H 3D|7H|8H", waste: "9D");
+            Play(g, "AH", "3H", "7H", "8H", "9D", "3D");
+            Assert.That(g.Result.LoserSeat, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ThullaOnDrawnLeadWithMoreThanTwoLeftIsANormalPickup()
+        {
+            MatchEngine g = Game("AH|3H 3C 4C|7H 4S 5S|8H 5D 6D", waste: "9D");
+            Play(g, "AH", "3H", "7H", "8H", "9D", "3C");
+            Assert.That(g.IsOver, Is.False);
+            Assert.That(g.HandOf(0), Is.EquivalentTo(Cs("9D 3C")));
+            Assert.That(g.CurrentSeat, Is.EqualTo(0));
+        }
+
+        [Test]
         public void TakeFromLeftMovesWholeHandAndNeighbourIsSafe()
         {
             MatchEngine g = Game("5H|6H 3C|7H 4C|8H 5C");
@@ -207,16 +248,16 @@ namespace Bhabhi.Core.Tests
             MatchEngine g = Game("5H 2C|6H 3C|7H 4C|8H 5C");
             Assert.That(g.Concede(2), Is.EqualTo(MoveError.None));
             Assert.That(g.Result.Reason, Is.EqualTo(EndReason.Conceded));
-            Assert.That(g.Result.PointsFor(2), Is.EqualTo(-3));
+            Assert.That(new[] { 0, 1, 2, 3 }.Select(g.Result.PointsFor), Is.EqualTo(new[] { 2, 2, 1, 2 }));
             Assert.That(g.Play(0, C("5H")), Is.EqualTo(MoveError.MatchOver));
             Assert.That(g.Concede(0), Is.EqualTo(MoveError.MatchOver));
         }
 
         [Test]
-        public void PointsAreThreeTwoOneThenZero()
+        public void PointsFallByOnePerPlaceAndAreNeverZero()
         {
-            var r = new MatchResult(5, EndReason.LastPlayerHolding, new[] { 4, 3, 2, 1, 0 }, 9);
-            Assert.That(new[] { 4, 3, 2, 1, 0, 5 }.Select(r.PointsFor), Is.EqualTo(new[] { 3, 2, 1, 0, 0, -3 }));
+            var r = new MatchResult(5, EndReason.LastPlayerHolding, new[] { 4, 3, 2, 1, 0 }, 9, 6);
+            Assert.That(new[] { 4, 3, 2, 1, 0, 5 }.Select(r.PointsFor), Is.EqualTo(new[] { 6, 5, 4, 3, 2, 1 }));
         }
 
         [TestCase("2D", GameEventKind.DrewFromWaste, "2D")]

@@ -2,11 +2,33 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Bhabhi.Core.Randomness;
 
 namespace Bhabhi.Core.Profile
 {
     public static class PlayerNames
     {
+        // At most six letters, so they fit beside a seat without being cut off.
+        private static readonly string[] Pool =
+        {
+            "Aarav", "Aisha", "Amar", "Ananya", "Arjun", "Deepa", "Farhan", "Gurnam", "Harman", "Imran", "Isha", "Jasmin", "Kabir", "Kavita",
+            "Manjit", "Meera", "Neha", "Nisha", "Priya", "Rahul", "Ravi", "Riya", "Rohan", "Sana", "Simran", "Sunita", "Vikram", "Zoya",
+        };
+
+        /// <summary>Different names in random order, never <paramref name="taken"/>.</summary>
+        public static IReadOnlyList<string> PickRandom(int count, IRandomSource rng, string taken = null)
+        {
+            List<string> left = Pool.Where(n => !string.Equals(n, taken, StringComparison.OrdinalIgnoreCase)).ToList();
+            var picked = new List<string>(count);
+            while (picked.Count < count)
+            {
+                int index = rng.NextNonNegativeBelow(left.Count);
+                picked.Add(left[index]);
+                left.RemoveAt(index);
+            }
+            return picked;
+        }
+
         /// <summary>Trims, drops control characters and broken surrogates, and caps the length; null when nothing visible remains.</summary>
         public static string Clean(string raw)
         {

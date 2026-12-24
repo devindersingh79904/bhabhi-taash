@@ -13,7 +13,7 @@ One purpose per file; read in the given order before touching code or docs. Keep
 | File | Status | Purpose (one line) |
 |:--|:--|:--|
 | [research.md](research.md) | exists | Canonical Bhabhi/Thulla rules research, regional variants, UX baseline sources (§§1–4). Source of truth for rules content. |
-| [game-rules.md](game-rules.md) | exists ✅ current | Deterministic rule spec extracted from research.md §1–§2: state machine, valid moves/tricks, special mechanics, scoring (+3/+2/+1, −3), settings matrix, headless invariants; open item Q4 flagged. |
+| [game-rules.md](game-rules.md) | exists ✅ current | Deterministic rule spec extracted from research.md §1–§2: state machine, valid moves/tricks, special mechanics, scoring (+N down to +1 for the loser), settings matrix, headless invariants; open item Q4 flagged. |
 | [architecture.md](architecture.md) | exists ✅ current | Layered asmdef design (Core pure-C#, UI MonoBehaviours), FSM wiring ownership, correlation-id frontend→backend chain, safe-area/seat-ring/long-press contracts, FileSaveStore fallback, Android haptics. |
 | [logging.md](logging.md) | exists ✅ current | Log line format `[date] [time IST ms] [LEVEL] [corr-id] [user-id] [File.cs:line] msg`, level meanings, rollover triggers, Hinglish examples, grep hooks. Matches global project logging standard. |
 | [DESIGN.md](../DESIGN.md) | exists | Design tokens, themes, components and accessibility rules. |

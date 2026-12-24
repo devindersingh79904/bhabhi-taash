@@ -34,6 +34,7 @@ namespace Bhabhi.PlayTests
             App.CaptureTarget = null;
             App.SavePathOverride = null;
             App.WaitScale = 1;
+            App.KeyboardHeight = OnScreenKeyboard.Height;
             _pixelScale = 2;
             if (_target != null) Object.DestroyImmediate(_target);
             foreach (string suffix in new[] { "", ".bak", ".bad", ".tmp" }) File.Delete(_save + suffix);
@@ -457,6 +458,77 @@ namespace Bhabhi.PlayTests
             _app.Back();
             Assert.That(Session, Is.SameAs(session));
             Assert.That(session.Engine.IsOver, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator SoloNeverAsksForNamesAndPicksNewOpponents()
+        {
+            yield return Launch(waitScale: 0.02f);
+            var tables = new HashSet<string>();
+            for (int i = 0; i < 4; i++)
+            {
+                _app.ShowSetup(false);
+                yield return Frames(2);
+                Assert.That(_app.Root.Q<TextField>(), Is.Null);
+                Click(Strings.Get("start"));
+                List<string> names = Session.Seats.Select(s => s.Name).ToList();
+                Assert.That(names, Is.Unique);
+                tables.Add(string.Join(",", names));
+            }
+            Assert.That(tables, Has.Count.GreaterThan(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RandomNamesFillsEveryFamilySeat()
+        {
+            yield return Launch(360, 640, 0.02f);
+            _app.ShowSetup(true);
+            yield return Frames(2);
+            Button random = _app.Root.Query<Button>().Where(b => b.text == Strings.Get("randomNames")).First();
+            Button six = _app.Root.Query<Button>().Where(b => b.text == "6").First();
+            Assert.That(random.worldBound.yMin - six.worldBound.yMax, Is.GreaterThanOrEqualTo(8), "the buttons do not touch");
+            Press(random);
+            yield return Capture("random-names-360");
+            List<string> names = _app.Root.Query<TextField>().ToList().Select(f => f.value).ToList();
+            Assert.That(names, Has.Count.EqualTo(4).And.Unique.And.None.Empty);
+            Click(Strings.Get("start"));
+            Assert.That(Session.Seats.Select(s => s.Name), Is.EqualTo(names));
+        }
+
+        [UnityTest]
+        public IEnumerator KeyboardNeverCoversTheNameBeingTyped()
+        {
+            const float keyboardDp = 300;
+            const float visibleDp = 640 - keyboardDp;
+            float keyboard = 0;
+            yield return Launch(360, 640);
+            App.KeyboardHeight = () => keyboard;
+            _app.ShowSetup(true);
+            yield return Frames(3);
+            Click("6");
+            yield return Frames(3);
+            Button start = _app.Root.Query<Button>().Where(b => b.text == Strings.Get("start")).First();
+            float startAt = start.worldBound.y;
+            ScrollView scroll = _app.Root.Q<ScrollView>();
+            List<TextField> fields = _app.Root.Query<TextField>().ToList();
+            Assert.That(fields, Has.Count.EqualTo(6));
+
+            fields[5].Focus();
+            keyboard = keyboardDp * _pixelScale;
+            foreach (TextField field in Enumerable.Reverse(fields))
+            {
+                field.Focus();
+                yield return Frames(5);
+                Assert.That(field.worldBound.yMax, Is.LessThanOrEqualTo(visibleDp));
+                Assert.That(field.worldBound.yMin, Is.GreaterThanOrEqualTo(scroll.worldBound.yMin - 0.5f));
+                Assert.That(field.worldBound.yMax, Is.LessThanOrEqualTo(scroll.worldBound.yMax + 0.5f));
+                if (field == fields[5]) yield return Capture("keyboard-360");
+            }
+            Assert.That(start.worldBound.yMax, Is.LessThanOrEqualTo(visibleDp), "start stays reachable");
+
+            keyboard = 0;
+            yield return Frames(5);
+            Assert.That(start.worldBound.y, Is.EqualTo(startAt).Within(0.5f));
         }
 
         private static void Send<T>(VisualElement target) where T : PointerEventBase<T>, new()

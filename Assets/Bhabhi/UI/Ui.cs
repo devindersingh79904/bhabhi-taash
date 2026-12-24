@@ -71,7 +71,17 @@ namespace Bhabhi.UI
             var view = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, verticalScrollerVisibility = ScrollerVisibility.Hidden };
             view.AddToClassList("grow");
             foreach (VisualElement child in children) view.Add(child);
+            // The view shrinks when the keyboard opens. Wait a frame so its scroll range is up to date.
+            view.RegisterCallback<GeometryChangedEvent>(_ => view.schedule.Execute(() => ShowTypedField(view)));
+            view.RegisterCallback<FocusInEvent>(_ => view.schedule.Execute(() => ShowTypedField(view)));
             return view;
+        }
+
+        private static void ShowTypedField(ScrollView view)
+        {
+            if (!(view.focusController?.focusedElement is VisualElement focused)) return;
+            TextField field = focused as TextField ?? focused.GetFirstAncestorOfType<TextField>();
+            if (field != null && view.contentContainer.Contains(field)) view.ScrollTo(field);
         }
 
         /// <summary>A modal over <paramref name="host"/>. Returns it so callers can remove it.</summary>

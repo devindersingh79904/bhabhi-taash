@@ -73,7 +73,7 @@ namespace Bhabhi.Persistence
             p.WinStreak = v.Count("streak");
             p.BestStreak = v.Count("bestStreak");
             p.Conceded = v.Count("conceded");
-            p.Points = v.Int("points");
+            p.Points = v.Count("points");
 
             GameSettings s = data.Settings;
             s.Language = v.Enum("language", s.Language);

@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using Bhabhi.Core.Engine;
 using Bhabhi.Core.Logging;
 using Bhabhi.Core.Profile;
+using Bhabhi.Core.Randomness;
 using Bhabhi.Persistence;
 using NUnit.Framework;
 
@@ -29,7 +32,7 @@ namespace Bhabhi.Core.Tests
         }
 
         private static MatchResult Result(int loser, EndReason reason = EndReason.LastPlayerHolding) =>
-            new MatchResult(loser, reason, loser == 0 ? new[] { 1, 2, 3 } : new[] { 0, 1, 2 }, 10);
+            new MatchResult(loser, reason, loser == 0 ? new[] { 1, 2, 3 } : new[] { 0, 1, 2 }, 10, 4);
 
         [Test]
         public void StatsSeparateEscapesLossesAndConcessions()
@@ -40,7 +43,7 @@ namespace Bhabhi.Core.Tests
             p.Record(Result(0), 0);
             p.Record(Result(0, EndReason.Conceded), 0);
             Assert.That(new[] { p.GamesPlayed, p.Escapes, p.BhabhiCount, p.Conceded, p.WinStreak, p.BestStreak, p.Points },
-                Is.EqualTo(new[] { 4, 2, 1, 1, 0, 2, 0 }));
+                Is.EqualTo(new[] { 4, 2, 1, 1, 0, 2, 10 }));
         }
 
         [Test]
@@ -67,12 +70,12 @@ namespace Bhabhi.Core.Tests
         }
 
         [Test]
-        public void NegativePointsSurviveSaving()
+        public void NegativePointsFromOlderVersionsBecomeZero()
         {
             var d = new SaveData();
             d.Profile.Points = -9;
             new FileSaveStore(_path).Save(d);
-            Assert.That(new FileSaveStore(_path).Load().Profile.Points, Is.EqualTo(-9));
+            Assert.That(new FileSaveStore(_path).Load().Profile.Points, Is.Zero);
         }
 
         [Test]
@@ -87,10 +90,24 @@ namespace Bhabhi.Core.Tests
         }
 
         [Test]
+        public void RandomNamesAreDifferentAndNeverTheTakenOne()
+        {
+            var tables = new HashSet<string>();
+            for (long seed = 0; seed < 200; seed++)
+            {
+                IReadOnlyList<string> names = PlayerNames.PickRandom(6, new SeededRandomSource(seed), "priya");
+                Assert.That(names, Is.Unique.And.No.Member("Priya"));
+                Assert.That(names.Select(n => n.Length), Is.All.LessThanOrEqualTo(6), "fits beside a seat");
+                tables.Add(string.Join(",", names));
+            }
+            Assert.That(tables, Has.Count.GreaterThan(190));
+        }
+
+        [Test]
         public void SomeoneElseConcedingIsNotAnEscape()
         {
             var p = new PlayerProfile { WinStreak = 2 };
-            p.Record(new MatchResult(2, EndReason.Conceded, new int[0], 3), 0);
+            p.Record(new MatchResult(2, EndReason.Conceded, new int[0], 3, 4), 0);
             Assert.That(new[] { p.GamesPlayed, p.Escapes, p.WinStreak, p.Conceded, p.BhabhiCount }, Is.EqualTo(new[] { 1, 0, 2, 0, 0 }));
         }
 
