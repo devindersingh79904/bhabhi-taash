@@ -26,14 +26,22 @@ namespace Bhabhi.Haptics
 
         public bool Enabled { get; set; } = true;
 
+        /// <summary>Vibrations requested while switched on, whether or not the device has a motor.</summary>
+        public int Count { get; private set; }
+
         public void Tick() => Vibrate(15);
+
+        /// <summary>Your turn: clearly stronger than touching a card.</summary>
+        public void Nudge() => Vibrate(40);
 
         public void Thud() => Vibrate(60);
 
         private void Vibrate(long milliseconds)
         {
+            if (!Enabled) return;
+            Count++;
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (!Enabled || _vibrator == null) return;
+            if (_vibrator == null) return;
             try
             {
                 const int defaultAmplitude = -1;

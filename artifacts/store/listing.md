@@ -56,7 +56,7 @@ Category: Game. Violence, fear, sexual content, language, drugs: No. Gambling, s
 Collects or shares user data: **No**. Name, scores and settings are stored only on the device. There is no network code, analytics or ad SDK. Before submitting, confirm in the release manifest that the INTERNET permission is absent.
 
 ## Privacy policy
-Text: `docs/privacy-policy.md`. Google needs it at a public web address; this repository is private, so host it elsewhere. The app also shows it (Settings > Privacy policy), which Google asks for too.
+Text: `docs/privacy-policy.md`, as a ready web page: `artifacts/store/privacy-policy.html`. Google needs it at a public web address; this repository is private, so host it elsewhere. The app also shows it (Settings > Privacy policy), which Google asks for too.
 
 ## Release checks
 - [x] Android Build Support installed; `Bhabhi > Build Android App Bundle` succeeds

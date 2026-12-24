@@ -4,6 +4,7 @@
     "references": [
         "Bhabhi.Core",
         "Bhabhi.Audio",
+        "Bhabhi.Haptics",
         "Bhabhi.UI",
         "Bhabhi.Persistence",
         "Unity.InputSystem",

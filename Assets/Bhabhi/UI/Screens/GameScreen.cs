@@ -209,7 +209,7 @@ namespace Bhabhi.UI.Screens
             RefreshHand();
             RefreshTurn();
             App.Sounds.Play(Sound.Turn);
-            App.Haptics.Tick();
+            App.Haptics.Nudge();
             while (_session.Phase == SessionPhase.HumanTurn) yield return null;
             Select(null);
             RefreshTurn();

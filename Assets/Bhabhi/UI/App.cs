@@ -172,7 +172,11 @@ namespace Bhabhi.UI
 
         public void SettingsChanged()
         {
+            bool soundOff = !Sounds.Enabled, vibrationOff = !Haptics.Enabled;
             ApplySettings();
+            // Let the player hear or feel what they just switched on.
+            if (soundOff) Sounds.Play(Sound.Turn);
+            if (vibrationOff) Haptics.Nudge();
             Save();
         }
 

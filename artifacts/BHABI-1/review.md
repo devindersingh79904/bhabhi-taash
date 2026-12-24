@@ -43,7 +43,7 @@ Release-type APK (IL2CPP, ARM64, debug-signed) on an emulator with Android 17, 1
 Found and fixed: menus and pop-ups stayed green in the Classic and Midnight themes; "1 cards" beside a seat.
 
 ## Real phone test, 2026-12-24
-Samsung Galaxy S24 Ultra, Android 17, 1080x2340. Suites on the same code: core 187 / 187 (with the simulations), edit mode 15 / 15, play mode 52 / 52, plus the 2 store screenshot runs.
+Samsung Galaxy S24 Ultra, Android 17, 1080x2340. Suites on the same code: core 187 / 187 (with the simulations), edit mode 15 / 15, play mode 53 / 53, plus the 2 store screenshot runs.
 
 | Check | Result |
 |:--|:--|
@@ -52,7 +52,7 @@ Samsung Galaxy S24 Ultra, Android 17, 1080x2340. Suites on the same code: core 1
 | Finishing a resumed match; New game instead of Resume | Pass: each counted exactly once |
 | Home keeps the match; Family match resumes behind the privacy shield | Pass; the match is black in screenshots |
 | Winning %, current streak, longest winning and losing streak | Pass: 1 win in 6 games shows 16.7%, streaks 1 / 1 / 2, kept after closing |
-| Vibration | Pass: every request finished; off stops it. The strength is a matter of taste for the owner |
+| Vibration | Pass: every request finished; off stops it, on gives a sample at once; your turn is 40 ms, a card 15 ms, a thulla 60 ms. The strength is a matter of taste for the owner |
 | Sound output | Pass: recorded sounds, 48 kHz, no interruption during a match. How it sounds is for the owner to judge |
 | Frame time and memory during a match | 16.6 ms typical, 17.0 ms worst, 372 MB |
 | Privacy policy page, themes, languages, keyboard, Back | Pass |

@@ -648,6 +648,42 @@ namespace Bhabhi.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator SoundAndVibrationSwitchesWorkAtOnceAndAreRemembered()
+        {
+            yield return Launch();
+            bool Audible() => _app.GetComponents<AudioSource>().Any(s => s.isPlaying);
+            void Flip(string key)
+            {
+                foreach (AudioSource s in _app.GetComponents<AudioSource>()) s.Stop();
+                Press(_app.Root.Query<Button>(className: "switch-row").ToList().Single(b => b.Q<Label>(className: "body").text == Strings.Get(key)));
+            }
+            _app.Data.Settings.Sound = true;
+            _app.ApplySettings();
+            _app.ShowSettings();
+            yield return null;
+
+            int before = _app.Haptics.Count;
+            Flip("vibration");
+            _app.Haptics.Thud();
+            Assert.That((_app.Data.Settings.Vibration, _app.Haptics.Count), Is.EqualTo((false, before)), "off is silent");
+            Flip("vibration");
+            Assert.That((_app.Data.Settings.Vibration, _app.Haptics.Count), Is.EqualTo((true, before + 1)), "switching on is felt");
+
+            Flip("sound");
+            foreach (AudioSource s in _app.GetComponents<AudioSource>()) s.Stop();
+            _app.Sounds.Play(Sound.Deal);
+            Assert.That((_app.Data.Settings.Sound, Audible()), Is.EqualTo((false, false)), "off is silent");
+            Flip("sound");
+            Assert.That((_app.Data.Settings.Sound, Audible()), Is.EqualTo((true, true)), "switching on is heard");
+
+            Flip("sound");
+            Flip("vibration");
+            yield return KillAndReopen();
+            yield return null;
+            Assert.That((_app.Sounds.Enabled, _app.Haptics.Enabled), Is.EqualTo((false, false)), "remembered");
+        }
+
+        [UnityTest]
         public IEnumerator PrivacyPolicyOpensFromSettingsAndGoesBack()
         {
             yield return Launch();

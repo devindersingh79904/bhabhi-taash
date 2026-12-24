@@ -43,6 +43,8 @@ Title, profile card (name, winning percentage, points), Play Solo, Family / Frie
 ## Sound
 Shuffle once, then a slide per dealing round. A played card slides and then lands. Cards being swept or picked up are gathered. Chimes mark your turn, a thulla, a safe finish and a loss. All follow the sound switch.
 
+Vibration: a short tick for a card, a stronger one for your turn, a thud for a thulla, taking from the left and the end of a match. Switching sound or vibration on gives a sample at once. Both switches are in Settings and in the in-game menu.
+
 ## Resume
 - The match is saved after the deal and after every move, so closing the app in any way loses nothing.
 - Play Solo or Family with an unfinished match opens "Resume your game?" with the trick number: Resume continues at once without dealing again; New game opens the setup page. Back closes the question.
