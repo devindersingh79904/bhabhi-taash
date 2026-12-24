@@ -393,7 +393,7 @@ namespace Bhabhi.UI.Screens
             ShowMyStatus();
         }
 
-        private string SeatInfo(int seat) => _safeRank[seat] > 0 ? T("safe", _safeRank[seat]) : T("cards", _counts[seat]);
+        private string SeatInfo(int seat) => _safeRank[seat] > 0 ? T("safe", _safeRank[seat]) : _counts[seat] == 1 ? T("oneCard") : T("cards", _counts[seat]);
 
         /// <summary>On short tables the viewer has no seat, so the top bar shows what it would say.</summary>
         private void ShowMyStatus() => _mine.text = Table.ShowsViewer ? string.Empty : _session.Seats[_viewer].Name + "\n" + SeatInfo(_viewer);

@@ -290,16 +290,17 @@ namespace Bhabhi.UI.Screens
 
         public static int SafeRate(PlayerProfile p) => p.GamesPlayed == 0 ? 0 : Mathf.RoundToInt(100f * p.Escapes / p.GamesPlayed);
 
-        public override VisualElement Build()
+        /// <summary>Name and avatar colour. The name is the player's seat name in solo matches.</summary>
+        public static VisualElement ProfilePanel(App app)
         {
-            PlayerProfile p = App.Data.Profile;
-            var name = new TextField { value = App.PlayerName, maxLength = PlayerProfile.MaxNameLength }.With("field");
+            PlayerProfile p = app.Data.Profile;
+            var name = new TextField { value = app.PlayerName, maxLength = PlayerProfile.MaxNameLength }.With("field");
             name.RegisterCallback<FocusOutEvent>(_ =>
             {
                 string typed = PlayerNames.Clean(name.value);
                 p.Name = typed == T("defaultName") ? null : typed;
-                name.SetValueWithoutNotify(App.PlayerName);
-                App.Save();
+                name.SetValueWithoutNotify(app.PlayerName);
+                app.Save();
             });
 
             VisualElement swatches = Ui.Box("swatches");
@@ -311,22 +312,28 @@ namespace Bhabhi.UI.Screens
                 {
                     p.Avatar = colour;
                     foreach (VisualElement other in swatches.Children()) other.EnableInClassList("swatch-on", other == swatch);
-                    App.Save();
+                    app.Save();
                 });
                 swatch.style.backgroundColor = App.AvatarColour(i);
                 swatch.EnableInClassList("swatch-on", p.Avatar == i);
                 swatches.Add(swatch);
             }
 
+            return Ui.Box("panel",
+                Ui.Text(T("yourName"), "label"),
+                Ui.Box("row", name),
+                Ui.Text(T("avatarColour"), "label"),
+                swatches);
+        }
+
+        public override VisualElement Build()
+        {
+            PlayerProfile p = App.Data.Profile;
             string label = T(App.Data.Settings.LoserLabel.ToString());
             return Ui.Box("screen",
                 Ui.Header(T("back"), T("score"), OnBack),
                 Ui.Scroll(
-                    Ui.Box("panel",
-                        Ui.Text(T("yourName"), "label"),
-                        Ui.Box("row", name),
-                        Ui.Text(T("avatarColour"), "label"),
-                        swatches),
+                    ProfilePanel(App),
                     Ui.Box("stats",
                         Stat(T("points", p.Points), T("score")),
                         Stat(SafeRate(p) + "%", T("escapes") + " %"),
@@ -367,7 +374,8 @@ namespace Bhabhi.UI.Screens
         public SettingsScreen(App app) : base(app) { }
 
         public override VisualElement Build() =>
-            Ui.Box("screen", Ui.Header(T("back"), T("settings"), OnBack), Ui.Scroll(Content(App, App.ShowSettings)));
+            Ui.Box("screen", Ui.Header(T("back"), T("settings"), OnBack),
+                Ui.Scroll(Content(App, App.ShowSettings).Prepend(ScoreScreen.ProfilePanel(App)).ToArray()));
 
         /// <summary>Shared with the in-game menu. <paramref name="rebuild"/> refreshes the texts after a language change.</summary>
         public static VisualElement[] Content(App app, Action rebuild)

@@ -17,11 +17,13 @@ Suits: ♠ `#111827`, ♥ `#B91C1C`, ♦ `#B91C1C`, ♣ `#111827`. Four-colour d
 Suits always show their symbol as well, so colour is never the only cue.
 
 ## Table themes
-| Theme | Felt | Background |
-|:--|:--|:--|
-| Classic | `#1F5A3A` | `#12301F` |
-| Green (default) | `#0D4A2E` | `#072416` |
-| Midnight | `#1B2A4A` | `#0B1220` |
+| Theme | Felt | Background | Pop-up |
+|:--|:--|:--|:--|
+| Classic | `#1F5A3A` | `#12301F` | `#173D28` |
+| Green (default) | `#0D4A2E` | `#072416` | `#0B2F1E` |
+| Midnight | `#1B2A4A` | `#0B1220` | `#16223A` |
+
+The background and pop-up colour apply to every page, menu, pop-up and the privacy shield.
 
 ## Type
 Poppins (Regular, SemiBold, Bold) everywhere: one family covers Latin and Devanagari, so all three languages match. SIL Open Font License.

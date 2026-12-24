@@ -164,7 +164,10 @@ namespace Bhabhi.UI
             Strings.Language = s.Language;
             Sounds.Enabled = s.Sound;
             Haptics.Enabled = s.Vibration;
-            _root.style.backgroundColor = Background(s.Theme);
+            foreach (TableTheme theme in Enum.GetValues(typeof(TableTheme)))
+            {
+                _root.EnableInClassList("theme-" + theme.ToString().ToLowerInvariant(), theme == s.Theme);
+            }
         }
 
         public void SettingsChanged()
@@ -235,13 +238,6 @@ namespace Bhabhi.UI
             Data.Profile.Record(session.Engine.Result, 0);
             Save();
         }
-
-        internal static Color Background(TableTheme theme) => theme switch
-        {
-            TableTheme.Classic => new Color32(0x12, 0x30, 0x1F, 255),
-            TableTheme.Midnight => new Color32(0x0B, 0x12, 0x20, 255),
-            _ => new Color32(0x07, 0x24, 0x16, 255),
-        };
 
         internal static Color Felt(TableTheme theme) => theme switch
         {

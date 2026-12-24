@@ -363,6 +363,45 @@ namespace Bhabhi.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator ASingleCardIsNotWrittenAsPlural()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", 1);
+            bool Shows(string text) => _app.Root.Query<Label>().ToList().Any(l => l.text == text);
+            yield return Until(() =>
+            {
+                if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+                Assert.That(Shows(Strings.Get("cards", 1)), Is.False);
+                return Shows(Strings.Get("oneCard"));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator MenusAndDialogsFollowTheTheme([Values] TableTheme theme)
+        {
+            (string page, string dialog) = theme switch
+            {
+                TableTheme.Classic => ("12301F", "173D28"),
+                TableTheme.Midnight => ("0B1220", "16223A"),
+                _ => ("072416", "0B2F1E"),
+            };
+            string Colour(VisualElement e) => ColorUtility.ToHtmlStringRGB(e.resolvedStyle.backgroundColor);
+
+            yield return Launch(waitScale: 0.02f);
+            _app.Data.Settings.Theme = theme;
+            _app.SettingsChanged();
+            yield return StartGame("HBBB", 1);
+            _app.Back();
+            yield return Frames(2);
+            Assert.That(Colour(_app.Root), Is.EqualTo(page));
+            Assert.That(Colour(_app.Root.Q(className: "sheet")), Is.EqualTo(page), "pause menu");
+            Click(Strings.Get("restart"));
+            yield return Frames(2);
+            Assert.That(Colour(_app.Root.Q(className: "dialog")), Is.EqualTo(dialog));
+            yield return Capture("theme-" + theme);
+        }
+
+        [UnityTest]
         public IEnumerator PlayAgainPassesTheDealAndRestartKeepsIt([Values("playAgain", "restart")] string key)
         {
             yield return Launch(waitScale: 0.02f);
@@ -476,6 +515,24 @@ namespace Bhabhi.PlayTests
                 tables.Add(string.Join(",", names));
             }
             Assert.That(tables, Has.Count.GreaterThan(1));
+        }
+
+        [UnityTest]
+        public IEnumerator TheNameFromSettingsIsUsedInSolo()
+        {
+            yield return Launch(waitScale: 0.02f);
+            _app.ShowSettings();
+            yield return Frames(2);
+            TextField name = _app.Root.Q<TextField>();
+            name.Focus();
+            name.value = "Aman";
+            yield return Frames(2);
+            name.Blur();
+            yield return Frames(2);
+            yield return Capture("settings-name-390");
+            _app.ShowSetup(false);
+            Click(Strings.Get("start"));
+            Assert.That(Session.Seats[0].Name, Is.EqualTo("Aman"));
         }
 
         [UnityTest]

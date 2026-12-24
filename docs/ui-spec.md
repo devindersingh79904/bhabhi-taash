@@ -15,7 +15,7 @@ Images are in `artifacts/design/new/`. IDs are screens in Stitch project `105999
 | Privacy shield | `privacy-shield.png` | `ec721a79fddc4bb0b6af2b3d57a46372` |
 | Result | `result.png` | `00334e9707d94fba94fa6764771ebdad` |
 | Score / profile | `score.png` | `33f9f2dfca9048c69027a41b4ffb24ec` |
-| Settings | `settings.png` | `d6ea886b734747eb814d1b6e7a4b0c5e` |
+| Settings | `settings.png` | `16ea56db321f406191a9ee3b4d71a730` |
 | Rules | `rules.png` | `a6df7220b930400e80847af4bca5c078` |
 
 ## Home
@@ -48,7 +48,7 @@ Outcome banner, everyone in finish order with points (never 0 or less, game-rule
 Name, avatar, points, games, safe finishes, Bhabhi count, conceded, safe rate, streak, reset with confirmation.
 
 ## Settings
-Language (Hinglish, English, हिन्दी), table theme, sound, vibration, show legal cards, trick 1 protected, strict A♠ lead, take from left, loser label (Bhabhi, Pabho, Donkey), four-colour deck, last-card rule (Waste draw / Neighbour draw / Free escape: three choices, not the toggle in the image), handedness (Play button side), reduce motion, speed 1x/2x. Changes apply at once and are saved. Rule changes apply from the next match.
+Name and avatar colour at the top (same as on Score; the name is your seat in solo). Language (Hinglish, English, हिन्दी), table theme, sound, vibration, show legal cards, trick 1 protected, strict A♠ lead, take from left, loser label (Bhabhi, Pabho, Donkey), four-colour deck, last-card rule (Waste draw / Neighbour draw / Free escape: three choices, not the toggle in the image), handedness (Play button side), reduce motion, speed 1x/2x. Changes apply at once and are saved. Rule changes apply from the next match.
 
 ## Known faults in the images (do not copy)
 - `game.png`: hand unsorted, trick covers a seat, hint hidden behind a card.

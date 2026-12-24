@@ -33,6 +33,8 @@ Thumbs.db
 
 # Unity builds and generated solutions
 /[Bb]uilds/
+/[Bb]uild/
+/.utmp/
 /*.apk
 /*.aab
 *.keystore

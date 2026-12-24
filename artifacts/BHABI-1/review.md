@@ -24,8 +24,26 @@ Date: 2026-12-23. Build: Unity 6000.7.1f1.
 
 Run core tests: `dotnet test Bhabhi.DotNet.sln`. Run Unity tests: Window > General > Test Runner, with no other editor open on the project.
 
+## Android test, 2026-12-24
+Release-type APK (IL2CPP, ARM64, debug-signed) on an emulator with Android 17, 1280x2856. Suites on the same code: core 160 / 160, edit mode 14 / 14, play mode 43 / 43, plus the 2 store screenshot runs.
+
+| Check | Result |
+|:--|:--|
+| Fresh install, intro, every page, Back from every page and from home | Pass |
+| Full solo matches; 6 players; illegal card refused; points 4-3-2-1 | Pass |
+| Language and theme change during a match; settings and name kept after an update | Pass |
+| Name typed in Settings is the solo seat name; opponents get new random names | Pass |
+| Keyboard never covers a name box; Back closes it first | Pass |
+| Leave and return in the middle of a move | Pass |
+| Family match: screenshots and the recent-apps picture are black | Pass |
+| 20 fast give-ups in a row | Pass: exactly 20 counted |
+| Memory and frame time during a match | 460 to 468 MB, about 60 frames per second |
+| Permissions, target API 36, 16 KB alignment | Pass: vibration only, no internet |
+
+Found and fixed: menus and pop-ups stayed green in the Classic and Midnight themes; "1 cards" beside a seat.
+
 ## Not verified
-Nothing has been built for or run on Android: Android Build Support was not installed. This covers IL2CPP, vibration, FLAG_SECURE, the back button, real safe areas, performance, the merged manifest, release signing and 16 KB alignment.
+Real phone: vibration, frame rate, other screen sizes. Release signing and the signed bundle (AAB) need the owner's key.
 
 ## Deliberate differences from ticket text
 `docs/game-rules.md` (from BHABI-2) wins over later tickets:
