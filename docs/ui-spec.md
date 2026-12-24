@@ -36,7 +36,16 @@ Title, profile card (name, safe rate, points), Play Solo, Family / Friends, then
 - Long-press the left neighbour before leading, or press the "Take from left" button, opens the take-from-left dialog. Releasing early or dragging off cancels. An ineligible press shows the reason.
 - Banners: Thulla, SAFE #N. Bots show a reaction icon only.
 - The menu has settings, Rules, Restart and Home.
-- Home and Restart ask for confirmation and count as conceded.
+- Home keeps the match saved and asks nothing. Restart asks for confirmation and counts as conceded. Once the solo player is safe, Home settles the match instead.
+
+## Sound
+Shuffle once, then a slide per dealing round. A played card slides and then lands. Cards being swept or picked up are gathered. Chimes mark your turn, a thulla, a safe finish and a loss. All follow the sound switch.
+
+## Resume
+- The match is saved after the deal and after every move, so closing the app in any way loses nothing.
+- Play Solo or Family with an unfinished match opens "Resume your game?" with the trick number: Resume continues at once without dealing again; New game opens the setup page. Back closes the question.
+- The saved match is given up only when a new one actually starts. In solo that counts as conceded, and the question says so.
+- There is one saved match. A family match resumes behind the privacy shield.
 
 ## Privacy shield
 Shown between two different human players, including the last handover; once the last human has the phone it is not shown again. Leaving the app hides a visible hand at once; the shield then shows before the next human can see cards. It shows the next player's name, the current trick and the waste count, and never a hand.

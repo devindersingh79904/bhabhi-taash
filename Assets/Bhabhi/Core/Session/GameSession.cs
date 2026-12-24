@@ -25,19 +25,29 @@ namespace Bhabhi.Core.Session
     public sealed class GameSession : IDisposable
     {
         private const int Nobody = -1;
+        private const int DeckSize = 52;
 
         private readonly IRandomSource _rng;
         private readonly BotMemory _memory;
         private readonly IBot[] _bots;
         private readonly Queue<GameEvent> _events = new Queue<GameEvent>();
+        private readonly List<Card?> _moves = new List<Card?>();
+        private readonly IReadOnlyList<Card>[] _dealt;
+        private readonly RecordedRandom _draws;
         private int _revealedSeat = Nobody;
 
         public GameSession(MatchSettings settings, IReadOnlyList<SeatConfig> seats, IRandomSource rng, IScoreLogger log = null)
-            : this(new MatchEngine(settings, rng, log), seats, rng)
+            : this(settings, seats, rng, log, new RecordedRandom(rng))
         {
         }
 
-        internal GameSession(MatchEngine engine, IReadOnlyList<SeatConfig> seats, IRandomSource rng)
+        private GameSession(MatchSettings settings, IReadOnlyList<SeatConfig> seats, IRandomSource rng, IScoreLogger log, RecordedRandom draws)
+            : this(new MatchEngine(settings, draws, log), seats, rng, draws)
+        {
+            draws.Clear();
+        }
+
+        internal GameSession(MatchEngine engine, IReadOnlyList<SeatConfig> seats, IRandomSource rng, RecordedRandom draws = null)
         {
             if (seats.Count != engine.Settings.PlayerCount) throw new ArgumentException("one seat config per player is required", nameof(seats));
             if (!seats.Any(s => s.IsHuman)) throw new ArgumentException("at least one human is required", nameof(seats));
@@ -46,11 +56,21 @@ namespace Bhabhi.Core.Session
             _rng = rng;
             _memory = new BotMemory(engine);
             _bots = seats.Select(s => s.Bot == null ? null : BotFactory.Create(s.Bot.Value, rng)).ToArray();
-            engine.EventRaised += _events.Enqueue;
+            _draws = draws;
+            _dealt = seats.Select((_, i) => (IReadOnlyList<Card>)engine.HandOf(i).ToArray()).ToArray();
+            engine.EventRaised += OnEvent;
         }
+
+        /// <summary>Raised after every accepted move, when the match is ready to be saved.</summary>
+        public event Action Moved;
 
         public MatchEngine Engine { get; }
         public IReadOnlyList<SeatConfig> Seats { get; }
+        internal BotMemory Memory => _memory;
+
+        /// <summary>Whether any card has been played or taken since the deal.</summary>
+        public bool HasStarted => _moves.Count > 0;
+
         public bool IsPassAndPlay => Seats.Count(s => s.IsHuman) > 1;
 
         public SessionPhase Phase
@@ -92,10 +112,10 @@ namespace Bhabhi.Core.Session
         public void HideHands() => _revealedSeat = Nobody;
 
         public MoveError PlayCard(Card card) =>
-            Phase == SessionPhase.HumanTurn ? Engine.Play(Engine.CurrentSeat, card) : MoveError.NotYourTurn;
+            Phase == SessionPhase.HumanTurn ? Report(Engine.Play(Engine.CurrentSeat, card)) : MoveError.NotYourTurn;
 
         public MoveError TakeFromLeft() =>
-            Phase == SessionPhase.HumanTurn ? Engine.TakeFromLeft(Engine.CurrentSeat) : MoveError.NotYourTurn;
+            Phase == SessionPhase.HumanTurn ? Report(Engine.TakeFromLeft(Engine.CurrentSeat)) : MoveError.NotYourTurn;
 
         /// <summary>Why long-pressing <paramref name="targetSeat"/> is not allowed now, or None.</summary>
         public MoveError ValidateTakeTarget(int targetSeat)
@@ -110,9 +130,31 @@ namespace Bhabhi.Core.Session
 
         public void PlayBotTurn()
         {
-            if (Phase != SessionPhase.BotTurn) return;
-            int seat = Engine.CurrentSeat;
-            Engine.Play(seat, _bots[seat].Choose(new BotView(Engine, _memory, seat)));
+            if (Phase == SessionPhase.BotTurn) Report(MoveBot());
+        }
+
+        /// <summary>Everything needed to continue later with <see cref="TryResume"/>.</summary>
+        public SavedMatch Save(int playedSeconds) =>
+            new SavedMatch(Engine.Settings, Seats, _dealt, _moves, _draws?.Numbers ?? Array.Empty<int>(), playedSeconds);
+
+        /// <summary>Rebuilds a saved match by replaying it through the rules. False when it does not fit them, for example after damage.</summary>
+        public static bool TryResume(SavedMatch saved, IReadOnlyList<SeatConfig> seats, IRandomSource rng, IScoreLogger log, out GameSession session)
+        {
+            session = null;
+            if (seats.Count != saved.Settings.PlayerCount || saved.Hands.Count != seats.Count || !seats.Any(s => s.IsHuman)) return false;
+            List<Card> cards = saved.Hands.SelectMany(h => h).ToList();
+            if (cards.Count != DeckSize || cards.Distinct().Count() != DeckSize || saved.Hands.Any(h => h.Count == 0)) return false;
+
+            var draws = new RecordedRandom(rng, saved.Draws);
+            var resumed = new GameSession(new MatchEngine(saved.Settings, draws, log, saved.Hands), seats, rng, draws);
+            if (!resumed.Replay(saved.Moves) || !draws.FinishReplay())
+            {
+                resumed.Dispose();
+                return false;
+            }
+            resumed._events.Clear();
+            session = resumed;
+            return true;
         }
 
         /// <summary>
@@ -140,16 +182,47 @@ namespace Bhabhi.Core.Session
             }
             while (!Engine.IsOver)
             {
-                PlayBotTurn();
+                MoveBot();
                 _events.Clear();
             }
         }
 
         public void Dispose()
         {
-            Engine.EventRaised -= _events.Enqueue;
+            Engine.EventRaised -= OnEvent;
             _memory.Dispose();
             _events.Clear();
+        }
+
+        private MoveError MoveBot()
+        {
+            int seat = Engine.CurrentSeat;
+            return Engine.Play(seat, _bots[seat].Choose(new BotView(Engine, _memory, seat)));
+        }
+
+        private MoveError Report(MoveError error)
+        {
+            if (error == MoveError.None) Moved?.Invoke();
+            return error;
+        }
+
+        private bool Replay(IEnumerable<Card?> moves)
+        {
+            try
+            {
+                return moves.All(m => (m == null ? Engine.TakeFromLeft(Engine.CurrentSeat) : Engine.Play(Engine.CurrentSeat, m.Value)) == MoveError.None);
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+        }
+
+        private void OnEvent(GameEvent e)
+        {
+            if (e.Kind == GameEventKind.CardPlayed) _moves.Add(e.Cards[0]);
+            else if (e.Kind == GameEventKind.TookFromLeft) _moves.Add(null);
+            _events.Enqueue(e);
         }
     }
 }

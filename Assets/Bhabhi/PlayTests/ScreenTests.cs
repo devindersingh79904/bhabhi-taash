@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Bhabhi.Audio;
 using Bhabhi.Core.Bots;
 using Bhabhi.Core.Cards;
 using Bhabhi.Core.Engine;
@@ -205,7 +206,7 @@ namespace Bhabhi.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator PauseMenuKeepsTheMatchAndLeavingCountsOnce()
+        public IEnumerator PauseMenuAndHomeKeepTheMatch()
         {
             yield return Launch(waitScale: 0.02f);
             yield return StartGame("HBBB", 3);
@@ -220,11 +221,168 @@ namespace Bhabhi.PlayTests
             _app.Back();
             yield return null;
             Click(Strings.Get("home"));
-            yield return null;
-            Click(Strings.Get("leaveYes"));
-            yield return null;
             Assert.That(_app.CurrentScreen, Is.InstanceOf<HomeScreen>());
+            Assert.That(_app.Data.Profile.GamesPlayed, Is.Zero);
+            Click(Strings.Get("playSolo"));
+            yield return Capture("resume-hindi");
+            Click(Strings.Get("resumeYes"));
+            Assert.That(Cards(Session), Is.EqualTo(Cards(session)));
+        }
+
+        /// <summary>Closes the app without any warning, as Android does, and opens it again on the same save file.</summary>
+        private IEnumerator KillAndReopen()
+        {
+            Object.DestroyImmediate(_app.gameObject);
+            _app = new GameObject("App").AddComponent<App>();
+            _app.SetScale(App.ScaleFor(_target.width, _target.height, 160 * _pixelScale));
+            yield return Frames(3);
+            Assert.That(_app.CurrentScreen, Is.InstanceOf<HomeScreen>());
+        }
+
+        private static string Cards(GameSession s) => string.Join("|", Enumerable.Range(0, s.Seats.Count).Select(i => string.Join(" ", s.Engine.HandOf(i).Select(c => c.ToDisplayString()))))
+            + "/" + string.Join(" ", s.Engine.Trick.Select(p => p.Seat + p.Card.ToDisplayString())) + "/" + s.Engine.WasteCount + "/" + s.Engine.CurrentSeat;
+
+        [UnityTest]
+        public IEnumerator AClosedSoloMatchResumesAndCountsOnce([Values(1, 6, 15)] int turns)
+        {
+            yield return Launch(waitScale: 0.02f);
+            _app.Data.Profile.Name = "Asha";
+            yield return StartGame("HBBB", 1);
+            for (int i = 0; i < turns && !Session.Engine.IsOver; i++)
+            {
+                yield return Until(() => Session.Phase == SessionPhase.HumanTurn || Session.Engine.IsOver || !Session.Engine.IsActive(0));
+                if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+            }
+            Assume.That(Session.Engine.IsActive(0) && !Session.Engine.IsOver);
+            string before = Cards(Session);
+            int trick = Session.Engine.TrickNumber;
+            yield return KillAndReopen();
+            Assert.That(_app.Data.Profile.GamesPlayed, Is.Zero);
+
+            Click(Strings.Get("playSolo"));
+            Assert.That(_app.Root.Q("dialog"), Is.Not.Null);
+            Assert.That(_app.Root.Query<Label>().ToList().Any(l => l.text.StartsWith(Strings.Get("resumeSolo", trick))), Is.True);
+            yield return Capture($"resume-{turns}");
+            App.WaitScale = 1;
+            Click(Strings.Get("resumeYes"));
+            Assert.That(Cards(Session), Is.EqualTo(before));
+            Assert.That(Session.Seats[0].Name, Is.EqualTo("Asha"), "the seat follows the profile");
+            Assert.That(_app.Root.Query(className: "trick-card").ToList().Count, Is.EqualTo(Session.Engine.Trick.Count), "the open trick is on the table");
+            yield return Capture($"resumed-{turns}");
+            App.WaitScale = 0.02f;
+
+            float end = Time.realtimeSinceStartup + 60;
+            while (_app.CurrentScreen is GameScreen)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(end));
+                if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+                yield return null;
+            }
+            Assert.That((_app.Data.Profile.GamesPlayed, _app.Data.Match), Is.EqualTo((1, (SavedMatch)null)));
+            yield return KillAndReopen();
+            Assert.That(_app.Data.Profile.GamesPlayed, Is.EqualTo(1));
+            Click(Strings.Get("playSolo"));
+            Assert.That(_app.CurrentScreen, Is.InstanceOf<SetupScreen>(), "a finished match is not offered again");
+        }
+
+        [UnityTest]
+        public IEnumerator ClosingAfterTheLastCardStillCountsTheResult()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", 1);
+            float end = Time.realtimeSinceStartup + 60;
+            while (!Session.Engine.IsOver)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(end));
+                if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+                if (!Session.Engine.IsOver) yield return null;
+            }
+            int loser = Session.Engine.Result.LoserSeat;
+            Assert.That(_app.Data.Profile.GamesPlayed, Is.Zero);
+            yield return KillAndReopen();
+            Click(Strings.Get("playSolo"));
+            Click(Strings.Get("resumeYes"));
+            Assert.That(Session.Engine.Result.LoserSeat, Is.EqualTo(loser));
+            yield return Until(() => _app.CurrentScreen is ResultScreen);
+            Assert.That(_app.Data.Profile.GamesPlayed, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator ANewGameConcedesTheSavedOneOnlyWhenItStarts()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", 3);
+            yield return KillAndReopen();
+            Click(Strings.Get("playSolo"));
+            _app.Back();
+            Assert.That(_app.Root.Q("dialog"), Is.Null, "back only closes the question");
+            Click(Strings.Get("playFamily"));
+            Click(Strings.Get("newGame"));
+            Assert.That(_app.CurrentScreen, Is.InstanceOf<SetupScreen>());
+            _app.Back();
+            Assert.That((_app.Data.Profile.GamesPlayed, _app.Data.Match == null), Is.EqualTo((0, false)), "still saved");
+            Click(Strings.Get("playSolo"));
+            Click(Strings.Get("newGame"));
+            Click(Strings.Get("start"));
             Assert.That((_app.Data.Profile.GamesPlayed, _app.Data.Profile.Conceded), Is.EqualTo((1, 1)));
+            Assert.That(Session.HasStarted, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator AClosedFamilyMatchResumesBehindTheShield()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HHBB", 5);
+            yield return Until(() => Session.Phase == SessionPhase.PrivacyShield);
+            Session.ConfirmShield();
+            Session.PlayCard(Session.Engine.LegalCards(Session.Engine.CurrentSeat)[0]);
+            string before = Cards(Session);
+            yield return KillAndReopen();
+            Click(Strings.Get("playFamily"));
+            Click(Strings.Get("resumeYes"));
+            Assert.That(Cards(Session), Is.EqualTo(before));
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.That(Hand(), Is.Empty, "no hand before someone confirms");
+                yield return null;
+            }
+            yield return Until(() => _app.Root.Q("shield") != null);
+            Assert.That(Hand(), Is.Empty);
+            yield return Capture("resumed-family");
+        }
+
+        [UnityTest]
+        public IEnumerator AMatchThatCannotBeReadIsDroppedAndTheScoreStays()
+        {
+            yield return Launch(waitScale: 0.02f);
+            _app.Data.Profile.Points = 8;
+            yield return StartGame("HBBB", 3);
+            SavedMatch m = _app.Data.Match;
+            _app.ShowHome();
+            _app.Data.Match = new SavedMatch(m.Settings, m.Seats, m.Hands.Reverse(), m.Hands[0].Select(c => (Card?)c), m.Draws, 0);
+            Click(Strings.Get("playSolo"));
+            Assert.That(_app.CurrentScreen, Is.InstanceOf<SetupScreen>());
+            Assert.That((_app.Data.Match, _app.Data.Profile.Points), Is.EqualTo(((SavedMatch)null, 8)));
+        }
+
+        [UnityTest]
+        public IEnumerator EverySoundIsAudibleStartsAtOnceAndEndsWithoutAClick()
+        {
+            yield return Launch();
+            foreach (Sound sound in System.Enum.GetValues(typeof(Sound)))
+            {
+                Assert.That(_app.Sounds.Clips.ContainsKey(sound), Is.True, sound.ToString());
+                foreach (AudioClip clip in _app.Sounds.Clips[sound])
+                {
+                    Assert.That(clip.loadState, Is.EqualTo(AudioDataLoadState.Loaded), clip.name + " must be ready before its first use");
+                    var samples = new float[clip.samples * clip.channels];
+                    Assert.That(clip.GetData(samples, 0), Is.True, clip.name);
+                    int start = System.Array.FindIndex(samples, v => Mathf.Abs(v) > 0.02f);
+                    Assert.That(start, Is.InRange(0, clip.frequency * clip.channels / 50), clip.name + " starts late");
+                    Assert.That(samples.Max(Mathf.Abs), Is.InRange(0.1f, 0.95f), clip.name);
+                    Assert.That(Mathf.Abs(samples[samples.Length - 1]), Is.LessThan(0.01f), clip.name + " ends with a click");
+                }
+            }
         }
 
         [UnityTest]
@@ -363,7 +521,7 @@ namespace Bhabhi.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator ASingleCardIsNotWrittenAsPlural()
+        public IEnumerator SoloSeatAndTurnTextsReadNaturally()
         {
             yield return Launch(waitScale: 0.02f);
             yield return StartGame("HBBB", 1);
@@ -372,6 +530,7 @@ namespace Bhabhi.PlayTests
             {
                 if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
                 Assert.That(Shows(Strings.Get("cards", 1)), Is.False);
+                Assert.That(Shows(Strings.Get("turnOf", Session.Seats[0].Name)), Is.False, "solo says your turn, even while cards still move");
                 return Shows(Strings.Get("oneCard"));
             });
         }

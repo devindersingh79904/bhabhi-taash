@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Bhabhi.Audio
@@ -7,66 +8,89 @@ namespace Bhabhi.Audio
     public enum Sound
     {
         Tap,
-        Card,
+        Shuffle,
+        Deal,
+        Slide,
+        Place,
+        Gather,
         Turn,
         Thulla,
         Safe,
         Lose,
     }
 
-    /// <summary>Short synthesised effects, so the app ships no third-party audio.</summary>
+    /// <summary>
+    /// Card sounds are recordings (Resources/Sounds, see CREDITS.txt), several per action and never the same one twice
+    /// in a row. The chimes are synthesised.
+    /// </summary>
     public sealed class SoundPlayer
     {
-        private const int SampleRate = 22050;
+        private const int SampleRate = 48000;
+        private const int Voices = 8;
+        private const float PitchSpread = 0.06f;
+        private const float AttackSeconds = 0.006f;
+        private const float ReleaseSeconds = 0.03f;
 
-        private readonly AudioSource _source;
-        private readonly Dictionary<Sound, AudioClip> _clips = new Dictionary<Sound, AudioClip>();
+        // Each sound gets its own source, so a new card neither cuts off nor bends the one before it.
+        private readonly AudioSource[] _voices;
+        private readonly Dictionary<Sound, AudioClip[]> _clips;
+        private readonly Dictionary<Sound, AudioClip> _last = new Dictionary<Sound, AudioClip>();
+        private int _next;
 
         public SoundPlayer(GameObject host)
         {
-            _source = host.AddComponent<AudioSource>();
-            _source.playOnAwake = false;
-            Add(Sound.Tap, 0.05f, 660);
-            Add(Sound.Turn, 0.22f, 660, 880);
-            Add(Sound.Thulla, 0.4f, 330, 247, 165);
-            Add(Sound.Safe, 0.45f, 523, 659, 784);
-            Add(Sound.Lose, 0.6f, 392, 330, 262);
-            _clips[Sound.Card] = Build("Card", 0.07f, NoiseWave());
+            _voices = Enumerable.Range(0, Voices).Select(_ => host.AddComponent<AudioSource>()).ToArray();
+            foreach (AudioSource voice in _voices) voice.playOnAwake = false;
+            _clips = Resources.LoadAll<AudioClip>("Sounds")
+                .GroupBy(c => (Sound)Enum.Parse(typeof(Sound), c.name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')))
+                .ToDictionary(g => g.Key, g => g.ToArray());
+            AddChime(Sound.Tap, 0.07f, 45, 0.25f, 520);
+            AddChime(Sound.Turn, 0.45f, 9, 0.28f, 587, 880);
+            AddChime(Sound.Thulla, 0.7f, 6, 0.4f, 294, 233, 175);
+            AddChime(Sound.Safe, 0.9f, 6, 0.32f, 523, 659, 784);
+            AddChime(Sound.Lose, 1.0f, 5, 0.34f, 392, 330, 262);
         }
 
         public bool Enabled { get; set; } = true;
 
+        internal IReadOnlyDictionary<Sound, AudioClip[]> Clips => _clips;
+
         public void Play(Sound sound)
         {
-            if (Enabled) _source.PlayOneShot(_clips[sound], 0.6f);
+            if (!Enabled) return;
+            AudioClip[] choices = _clips[sound];
+            bool recorded = choices.Length > 1;
+            _last.TryGetValue(sound, out AudioClip last);
+            AudioClip clip = recorded ? choices.Where(c => c != last).ElementAt(UnityEngine.Random.Range(0, choices.Length - 1)) : choices[0];
+            _last[sound] = clip;
+            AudioSource voice = _voices[_next];
+            _next = (_next + 1) % Voices;
+            voice.clip = clip;
+            voice.pitch = recorded ? 1 + UnityEngine.Random.Range(-PitchSpread, PitchSpread) : 1;
+            voice.Play();
         }
 
-        private void Add(Sound sound, float seconds, params float[] notes)
+        /// <summary>Soft bell notes that start one after another and ring over each other.</summary>
+        private void AddChime(Sound sound, float seconds, float decay, float volume, params float[] notes)
         {
-            _clips[sound] = Build(sound.ToString(), seconds, t =>
-            {
-                float note = notes[Mathf.Min(notes.Length - 1, (int)(t * notes.Length / seconds))];
-                return Mathf.Sin(2 * Mathf.PI * note * t) * 0.5f;
-            });
-        }
-
-        private static Func<float, float> NoiseWave()
-        {
-            var random = new System.Random(1);
-            return _ => (float)(random.NextDouble() * 2 - 1) * 0.4f;
-        }
-
-        private static AudioClip Build(string name, float seconds, Func<float, float> wave)
-        {
+            const float spacing = 0.11f;
             var samples = new float[(int)(SampleRate * seconds)];
             for (int i = 0; i < samples.Length; i++)
             {
-                float t = i / (float)SampleRate;
-                samples[i] = wave(t) * (1 - t / seconds);
+                float time = i / (float)SampleRate;
+                for (int n = 0; n < notes.Length; n++)
+                {
+                    float t = time - n * spacing;
+                    if (t <= 0) break;
+                    float angle = 2 * Mathf.PI * notes[n] * t;
+                    float tone = Mathf.Sin(angle) + 0.3f * Mathf.Sin(2 * angle) * Mathf.Exp(-decay * t);
+                    samples[i] += tone * Mathf.Exp(-decay * t) * Mathf.Min(1, t / AttackSeconds) * volume;
+                }
+                samples[i] *= Mathf.Min(1, (seconds - time) / ReleaseSeconds);
             }
-            AudioClip clip = AudioClip.Create(name, samples.Length, 1, SampleRate, false);
+            AudioClip clip = AudioClip.Create(sound.ToString(), samples.Length, 1, SampleRate, false);
             clip.SetData(samples, 0);
-            return clip;
+            _clips[sound] = new[] { clip };
         }
     }
 }

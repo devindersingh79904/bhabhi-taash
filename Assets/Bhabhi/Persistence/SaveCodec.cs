@@ -47,6 +47,7 @@ namespace Bhabhi.Persistence
             Add("trick1Protected", s.Trick1Protected);
             Add("strictAce", s.StrictAceLead);
             Add("takeFromLeft", s.TakeFromLeft);
+            if (data.Match != null) MatchCodec.Encode(data.Match, Add);
             return body + ChecksumKey + Checksum(body.ToString()) + "\n";
         }
 
@@ -60,9 +61,10 @@ namespace Bhabhi.Persistence
             string body = text.Substring(0, mark);
             if (text.Substring(mark + ChecksumKey.Length).Trim() != Checksum(body)) return false;
 
-            var v = new Values(ignored, body.Split('\n').Where(l => l.Contains("="))
+            Dictionary<string, string> raw = body.Split('\n').Where(l => l.Contains("="))
                 .GroupBy(l => l.Substring(0, l.IndexOf('=')))
-                .ToDictionary(g => g.Key, g => g.Last().Substring(g.Key.Length + 1)));
+                .ToDictionary(g => g.Key, g => g.Last().Substring(g.Key.Length + 1));
+            var v = new Values(ignored, raw);
 
             PlayerProfile p = data.Profile;
             p.Name = v.Text("name", p.Name);
@@ -91,6 +93,10 @@ namespace Bhabhi.Persistence
             s.Trick1Protected = v.Bool("trick1Protected", s.Trick1Protected);
             s.StrictAceLead = v.Bool("strictAce", s.StrictAceLead);
             s.TakeFromLeft = v.Bool("takeFromLeft", s.TakeFromLeft);
+
+            if (!raw.Keys.Any(k => k.StartsWith(MatchCodec.Prefix, StringComparison.Ordinal))) return true;
+            data.Match = MatchCodec.Decode(raw);
+            if (data.Match == null) ignored?.Add("match");
             return true;
         }
 

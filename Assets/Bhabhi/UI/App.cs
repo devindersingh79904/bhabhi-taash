@@ -130,7 +130,7 @@ namespace Bhabhi.UI
         {
             if (!paused) return;
             _screen?.OnHidden();
-            if (Data != null) Save();
+            if (Data != null && !SaveMatch()) Save();
         }
 
         private void OnDestroy()
@@ -190,10 +190,69 @@ namespace Bhabhi.UI
 
         public void ShowIntro() => Show(new IntroScreen(this));
 
+        /// <summary>Opens the setup page, or first offers the unfinished match.</summary>
+        public void Play(bool family)
+        {
+            using GameSession saved = OpenSavedMatch();
+            if (saved == null)
+            {
+                ShowSetup(family);
+                return;
+            }
+            string where = Strings.Get(saved.IsPassAndPlay ? "resumeFamily" : "resumeSolo", saved.Engine.TrickNumber);
+            string cost = Strings.Get(!saved.IsPassAndPlay && saved.Engine.IsActive(0) ? "resumeCost" : "resumeEnds");
+            Ui.Dialog(_root, Strings.Get("resumeTitle"), where + " " + cost, Strings.Get("resumeYes"), "btn-primary", ResumeMatch, Strings.Get("newGame"), () => ShowSetup(family));
+        }
+
+        /// <summary>Continues the unfinished match exactly where it stopped.</summary>
+        internal void ResumeMatch()
+        {
+            GameSession session = OpenSavedMatch();
+            if (session == null) return;
+            _seats = session.Seats;
+            _dealer = session.Engine.Settings.DealerSeat;
+            _firstSeatIsProfile = FirstSeatIsProfile(_seats);
+            ShowMatch(session, Data.Match.PlayedSeconds);
+        }
+
+        /// <summary>Null when there is no unfinished match. One that cannot be read is dropped; the score stays.</summary>
+        private GameSession OpenSavedMatch()
+        {
+            SavedMatch saved = Data.Match;
+            if (saved == null) return null;
+            var log = NewMatchLog();
+            // In solo the first seat is the profile, whose name may have changed since.
+            bool solo = saved.Seats.Count(s => s.IsHuman) == 1 && saved.Seats[0].IsHuman;
+            IReadOnlyList<SeatConfig> seats = solo ? saved.Seats.Skip(1).Prepend(SeatConfig.Human(PlayerName)).ToList() : saved.Seats;
+            if (GameSession.TryResume(saved, seats, _config.CreateRandom(), log, out GameSession session)) return session;
+            log.Write(LogLevel.WARN, "saved match does not fit the rules, dropped");
+            Data.Match = null;
+            Save();
+            return null;
+        }
+
+        /// <summary>Saves the match on screen together with the score. False when no match is on screen.</summary>
+        internal bool SaveMatch()
+        {
+            if (!(_screen is GameScreen game)) return false;
+            Data.Match = game.Session.Save((int)game.PlayedTime.TotalSeconds);
+            Save();
+            return true;
+        }
+
+        private UnityLogger NewMatchLog() => new UnityLogger(_config, Guid.NewGuid().ToString("N").Substring(0, 8));
+
+        private bool FirstSeatIsProfile(IReadOnlyList<SeatConfig> seats) => seats[0].IsHuman && seats[0].Name == PlayerName;
+
         public void StartMatch(IReadOnlyList<SeatConfig> seats)
         {
+            using (GameSession unfinished = OpenSavedMatch())
+            {
+                unfinished?.Leave();
+                if (unfinished != null) RecordResult(unfinished);
+            }
             _seats = seats;
-            _firstSeatIsProfile = seats[0].IsHuman && seats[0].Name == PlayerName;
+            _firstSeatIsProfile = FirstSeatIsProfile(seats);
             IRandomSource rng = _config.CreateRandom();
             _dealer = rng.NextNonNegativeBelow(seats.Count);
             StartRound(rng);
@@ -219,10 +278,15 @@ namespace Bhabhi.UI
             }
             // The default name follows the language, which can change between rounds.
             if (_firstSeatIsProfile) _seats = _seats.Skip(1).Prepend(SeatConfig.Human(PlayerName)).ToList();
-            var log = new UnityLogger(_config, Guid.NewGuid().ToString("N").Substring(0, 8));
-            var session = new GameSession(Data.Settings.ToMatchSettings(_seats.Count, _dealer), _seats, rng, log);
+            ShowMatch(new GameSession(Data.Settings.ToMatchSettings(_seats.Count, _dealer), _seats, rng, NewMatchLog()), 0);
+        }
+
+        private void ShowMatch(GameSession session, int playedSeconds)
+        {
             SetSecure(session.IsPassAndPlay);
-            Show(new GameScreen(this, session));
+            Show(new GameScreen(this, session, playedSeconds));
+            session.Moved += () => SaveMatch();
+            SaveMatch();
         }
 
         public void FinishMatch(GameSession session, TimeSpan duration)
@@ -234,8 +298,9 @@ namespace Bhabhi.UI
         /// <summary>Only solo matches count towards the profile. The human always sits in seat 0.</summary>
         internal void RecordResult(GameSession session)
         {
-            if (session.IsPassAndPlay || !session.Engine.IsOver) return;
-            Data.Profile.Record(session.Engine.Result, 0);
+            if (!session.Engine.IsOver) return;
+            Data.Match = null;
+            if (!session.IsPassAndPlay) Data.Profile.Record(session.Engine.Result, 0);
             Save();
         }
 

@@ -35,6 +35,11 @@ namespace Bhabhi.Tests
         public void FirstLaunchFollowsTheSystemLanguage(SystemLanguage system, Language expected) =>
             Assert.That(App.FirstLanguage(system), Is.EqualTo(expected));
 
+        /// <summary>Left at the default, Unity plays at 24 kHz on Android, which sounds dull and adds delay.</summary>
+        [Test]
+        public void SoundPlaysAtFullQuality() =>
+            Assert.That(System.IO.File.ReadAllText("ProjectSettings/AudioManager.asset"), Does.Contain("m_SampleRate: 48000"));
+
         [Test]
         public void EverySettingChoiceHasAName()
         {

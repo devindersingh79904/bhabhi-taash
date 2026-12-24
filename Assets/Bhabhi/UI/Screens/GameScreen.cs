@@ -21,6 +21,7 @@ namespace Bhabhi.UI.Screens
     {
         private const int DealRounds = 3;
         private const float PlaySeconds = 0.24f;
+        private const float ShuffleSeconds = 0.75f;
         private const float TrickPauseSeconds = 1.0f;
         private const float BannerSeconds = 1.1f;
         private const long LongPressMs = 500;
@@ -58,12 +59,16 @@ namespace Bhabhi.UI.Screens
         private bool _finished;
         private bool _dealing = true;
 
-        public GameScreen(App app, GameSession session) : base(app)
+        /// <summary>Shows the session as it stands: freshly dealt, or resumed in the middle of a trick.</summary>
+        public GameScreen(App app, GameSession session, float playedSeconds = 0) : base(app)
         {
             _session = session;
+            _playedSeconds = playedSeconds;
+            _wasteCount = session.Engine.WasteCount;
             int n = session.Seats.Count;
             _counts = Enumerable.Range(0, n).Select(i => session.Engine.HandOf(i).Count).ToArray();
             _safeRank = new int[n];
+            for (int i = 0; i < session.Engine.EscapeOrder.Count; i++) _safeRank[session.Engine.EscapeOrder[i]] = i + 1;
             _seatViews = new SeatView[n];
             _viewer = Math.Max(0, session.VisibleSeat);
         }
@@ -89,6 +94,7 @@ namespace Bhabhi.UI.Screens
                 AddLongPress(_seatViews[i], () => AskTake(seat));
                 _table.Add(_seatViews[i]);
             }
+            foreach (PlayedCard played in _session.Engine.Trick) AddTrickCard(played.Seat, played.Card);
 
             _play = Ui.Button(T("play"), "btn-primary play", PlaySelected);
             _take = Ui.Button(T("takeLeft"), "btn-secondary btn-small", () => AskTake(_session.Engine.NextActive(_session.Engine.CurrentSeat)));
@@ -142,7 +148,7 @@ namespace Bhabhi.UI.Screens
         private IEnumerator Loop()
         {
             yield return null;
-            yield return Deal();
+            if (!_session.HasStarted) yield return Deal();
             _dealing = false;
             RefreshTurn();
             while (true)
@@ -178,14 +184,21 @@ namespace Bhabhi.UI.Screens
         {
             if (Settings.ReduceMotion) yield break;
             _hand.style.visibility = Visibility.Hidden;
+            VisualElement deck = Ui.Box("card trick-card card-back");
+            _table.Add(deck);
+            App.Sounds.Play(Sound.Shuffle);
+            yield return null;
+            PutCard(deck, Table.Centre);
+            yield return Wait(ShuffleSeconds);
             for (int round = 0; round < DealRounds; round++)
             {
                 VisualElement[] backs = _seatViews.Select(_ => Ui.Box("card trick-card card-back")).ToArray();
                 foreach (VisualElement back in backs) _table.Add(back);
-                App.Sounds.Play(Sound.Card);
+                App.Sounds.Play(Sound.Deal);
                 yield return Move(backs, _ => Table.Centre, SeatPoint);
                 foreach (VisualElement back in backs) back.RemoveFromHierarchy();
             }
+            deck.RemoveFromHierarchy();
             _hand.style.visibility = Visibility.Visible;
         }
 
@@ -296,20 +309,33 @@ namespace Bhabhi.UI.Screens
                 _handViews.Remove(inHand);
                 inHand.RemoveFromHierarchy();
             }
-            var view = new CardView(card, Settings.FourColorDeck, "trick-card") { pickingMode = PickingMode.Ignore };
-            _trick.Add((seat, view));
-            _table.Add(view);
-            // Lower cards go on top, so an overlap never hides the rank in a card's top-left corner.
-            foreach ((int _, CardView placed) in _trick.OrderBy(t => TrickPoint(t.seat).y)) placed.BringToFront();
-            App.Sounds.Play(Sound.Card);
+            CardView view = AddTrickCard(seat, card);
+            StackTrick();
+            App.Sounds.Play(Sound.Slide);
             if (seat == _viewer) App.Haptics.Tick();
             if (seat == _session.VisibleSeat) ShowHand(_handViews.Select(v => v.Card).ToList());
             yield return Move(new[] { view }, _ => from, _ => TrickPoint(seat));
+            App.Sounds.Play(Sound.Place);
+        }
+
+        private CardView AddTrickCard(int seat, Card card)
+        {
+            var view = new CardView(card, Settings.FourColorDeck, "trick-card") { pickingMode = PickingMode.Ignore };
+            _trick.Add((seat, view));
+            _table.Add(view);
+            return view;
+        }
+
+        /// <summary>Lower cards go on top, so an overlap never hides the rank in a card's top-left corner.</summary>
+        private void StackTrick()
+        {
+            foreach ((int _, CardView placed) in _trick.OrderBy(t => TrickPoint(t.seat).y)) placed.BringToFront();
         }
 
         private IEnumerator SweepTrick(Vector2 target)
         {
             CardView[] cards = _trick.Select(t => t.view).ToArray();
+            App.Sounds.Play(Sound.Gather);
             Vector2[] starts = _trick.Select(t => TrickPoint(t.seat)).ToArray();
             yield return Move(cards, i => starts[i], _ => target);
             foreach (CardView card in cards) card.RemoveFromHierarchy();
@@ -380,6 +406,7 @@ namespace Bhabhi.UI.Screens
                 _seatViews[i].style.display = i == _viewer && !Table.ShowsViewer ? DisplayStyle.None : DisplayStyle.Flex;
             }
             foreach ((int seat, CardView view) in _trick) PutCard(view, TrickPoint(seat));
+            StackTrick();
             ShowMyStatus();
         }
 
@@ -404,7 +431,7 @@ namespace Bhabhi.UI.Screens
             bool mine = !_dealing && _session.Phase == SessionPhase.HumanTurn;
             int turn = engine.CurrentSeat;
             for (int i = 0; i < _seatViews.Length; i++) _seatViews[i].EnableInClassList("seat-turn", !engine.IsOver && i == turn);
-            _status.text = engine.IsOver ? string.Empty : mine ? T("yourTurn") : T("turnOf", _session.Seats[turn].Name);
+            _status.text = engine.IsOver ? string.Empty : mine || (!_session.IsPassAndPlay && turn == _viewer) ? T("yourTurn") : T("turnOf", _session.Seats[turn].Name);
             _hint.text = mine ? Hint(engine, turn) : string.Empty;
             _play.SetEnabled(mine && _selected != null);
             _take.style.display = mine && engine.ValidateTakeFromLeft(turn) == MoveError.None ? DisplayStyle.Flex : DisplayStyle.None;
@@ -557,7 +584,7 @@ namespace Bhabhi.UI.Screens
                 Ui.Box("pills",
                     Ui.Button(T("rules"), "pill btn-secondary", ShowRules),
                     Ui.Button(T("restart"), "pill btn-secondary", () => ConfirmLeave(App.Restart)),
-                    Ui.Button(T("home"), "pill btn-danger", () => ConfirmLeave(App.ShowHome))));
+                    Ui.Button(T("home"), "pill btn-secondary", GoHome)));
             _pauseMenu.AddToClassList("sheet");
             _screen.Add(_pauseMenu);
         }
@@ -584,6 +611,18 @@ namespace Bhabhi.UI.Screens
             RefreshTurn();
             RefreshHand();
             if (_shield != null) FillShield();
+        }
+
+        /// <summary>The match stays saved for later. Once the solo player is safe nothing is left to decide, so it is settled instead.</summary>
+        private void GoHome()
+        {
+            if (!_session.IsPassAndPlay && !_session.Engine.IsActive(0))
+            {
+                ConfirmLeave(App.ShowHome);
+                return;
+            }
+            App.SaveMatch();
+            App.ShowHome();
         }
 
         private void ConfirmLeave(Action next)

@@ -9,7 +9,7 @@
 | `Bhabhi.Core` (.asmdef, no engine types) | none — pure C# | FSM states, valid-move checks, trick resolution, take-from-left guards, deck/seat model, settings matrix validation (game-rules.md). Runs under plain `dotnet test` NUnit EditMode and headless sims ≥10k matches in CI; every invariant I1–I10 asserted at each match boundary; cycle-cap abort (>500 tricks) counts as failure. RNG behind interface for seedable sim runs. |
 | `Bhabhi.UI` | yes | UI Toolkit, built in C# with `App.uss`. `App` is the composition root and swaps `AppScreen`s. `GameScreen` replays `GameSession` events and sends commands; it holds no rules. Moving cards use `style.translate` with `UsageHints.DynamicTransform`. |
 | `Bhabhi.Persistence` | none | Implements `ISaveStore` (defined in Core): `FileSaveStore` and `SaveCodec` (§4). |
-| `Bhabhi.Audio`, `Bhabhi.Haptics` | yes | `SoundPlayer` synthesises short effects. `HapticPlayer` calls Android `VibrationEffect` and does nothing elsewhere. |
+| `Bhabhi.Audio`, `Bhabhi.Haptics` | yes | `SoundPlayer` plays recorded card sounds (CC0, `Audio/CREDITS.txt`), varying them so no two in a row match, and synthesised chimes. The project asks for 48 kHz with a 512-sample buffer; the Unity default on Android was 24 kHz, which sounded dull and late. `HapticPlayer` calls Android `VibrationEffect` and does nothing elsewhere. |
 | `Bhabhi.Editor` | editor only | `ProjectSetup` creates generated assets, sets player settings and builds. |
 | `Bhabhi.Tests`, `Bhabhi.PlayTests` | tests | Edit-mode checks and play-mode tests that drive real screens and save pictures to `Builds/screens`. Rules are tested in `tests/Bhabhi.Core.Tests`. |
 
@@ -27,6 +27,8 @@ Core is synchronous; the animation states belong to the UI. The transition table
 
 ## 4. Persistence & Settings
 - `FileSaveStore` writes one versioned `key=value` file with a checksum, replaced atomically, keeping the previous good save as `.bak`. Damaged save ⇒ backup, then defaults, with one WARN. Plain text rather than JSON so IL2CPP stripping cannot break it.
+- Unfinished match (`SavedMatch`, `match.*` keys): the dealt hands, the moves in order and the numbers used by last-chance draws. `GameSession.TryResume` replays them through `MatchEngine`, which rebuilds bot memory too and refuses anything illegal. A recorded draw cannot be re-rolled by closing the app.
+- Saved after every move, not only on pause: Android can end the app without a callback (artifacts/research/save-resume-research.md). Match and score share one file, so finishing a match clears it and counts it in the same write.
 - Settings validated against the variants matrix before applying: unknown enum values fall back to defaults with WARN; combinations that would break invariants rejected at validation time, not mid-match.
 
 ## 5. Layout and input

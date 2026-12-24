@@ -3,6 +3,7 @@
     "rootNamespace": "Bhabhi.PlayTests",
     "references": [
         "Bhabhi.Core",
+        "Bhabhi.Audio",
         "Bhabhi.UI",
         "Bhabhi.Persistence",
         "Unity.InputSystem",
