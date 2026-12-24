@@ -24,8 +24,13 @@ namespace Bhabhi.Core.Profile
         public int BhabhiCount { get; set; }
         public int WinStreak { get; set; }
         public int BestStreak { get; set; }
+        public int LossStreak { get; set; }
+        public int WorstStreak { get; set; }
         public int Conceded { get; set; }
         public int Points { get; set; }
+
+        /// <summary>Share of games finished safe, from 0 to 100.</summary>
+        public double WinPercent() => GamesPlayed == 0 ? 0 : 100.0 * Escapes / GamesPlayed;
 
         /// <summary>
         /// Records a vs-bots match for the profile owner's seat; pass-and-play matches are not recorded.
@@ -39,17 +44,20 @@ namespace Bhabhi.Core.Profile
             if (result.LoserSeat == seat)
             {
                 WinStreak = 0;
+                LossStreak++;
+                WorstStreak = Math.Max(WorstStreak, LossStreak);
                 if (result.Reason == EndReason.Conceded) Conceded++;
                 else BhabhiCount++;
                 return;
             }
             if (!result.EscapeOrder.Contains(seat)) return;
             Escapes++;
+            LossStreak = 0;
             WinStreak++;
             BestStreak = Math.Max(BestStreak, WinStreak);
         }
 
         /// <summary>Clears statistics but keeps the name and avatar.</summary>
-        public void ResetStats() => GamesPlayed = Escapes = BhabhiCount = WinStreak = BestStreak = Conceded = Points = 0;
+        public void ResetStats() => GamesPlayed = Escapes = BhabhiCount = WinStreak = BestStreak = LossStreak = WorstStreak = Conceded = Points = 0;
     }
 }

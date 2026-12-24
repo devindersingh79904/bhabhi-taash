@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Bhabhi.Core.Bots;
 using Bhabhi.Core.Cards;
@@ -32,7 +33,7 @@ namespace Bhabhi.UI.Screens
                 cards,
                 Ui.Box("panel row",
                     Avatar(App.PlayerName, p.Avatar),
-                    Ui.Box("profile-text", Ui.Text(App.PlayerName, "heading"), Ui.Text(T("safeRate", ScoreScreen.SafeRate(p)), "caption")),
+                    Ui.Box("profile-text", Ui.Text(App.PlayerName, "heading"), Ui.Text(T("winRate", ScoreScreen.WinPercent(p)), "caption")),
                     Ui.Text(T("points", p.Points), "heading gold")),
                 Ui.Box("stack",
                     Ui.Button(T("playSolo"), "btn-primary", () => App.Play(false)),
@@ -288,7 +289,8 @@ namespace Bhabhi.UI.Screens
     {
         public ScoreScreen(App app) : base(app) { }
 
-        public static int SafeRate(PlayerProfile p) => p.GamesPlayed == 0 ? 0 : Mathf.RoundToInt(100f * p.Escapes / p.GamesPlayed);
+        /// <summary>One decimal only when it is needed: 0, 66.7, 100.</summary>
+        public static string WinPercent(PlayerProfile p) => p.WinPercent().ToString("0.#", CultureInfo.InvariantCulture);
 
         /// <summary>Name and avatar colour. The name is the player's seat name in solo matches.</summary>
         public static VisualElement ProfilePanel(App app)
@@ -335,14 +337,15 @@ namespace Bhabhi.UI.Screens
                 Ui.Scroll(
                     ProfilePanel(App),
                     Ui.Box("stats",
+                        Stat(WinPercent(p) + "%", T("winPercent")),
+                        Stat(p.Escapes + " / " + p.GamesPlayed, T("wins")),
                         Stat(T("points", p.Points), T("score")),
-                        Stat(SafeRate(p) + "%", T("escapes") + " %"),
-                        Stat(p.GamesPlayed.ToString(), T("games")),
-                        Stat(p.Escapes.ToString(), T("escapes")),
+                        Stat(Math.Max(p.WinStreak, p.LossStreak).ToString(), T(p.WinStreak > 0 ? "streakWin" : p.LossStreak > 0 ? "streakLoss" : "streakNone")),
+                        Stat(p.BestStreak.ToString(), T("bestStreak")),
+                        Stat(p.WorstStreak.ToString(), T("worstStreak")),
                         Stat(p.BhabhiCount.ToString(), T("bhabhiCount", label)),
-                        Stat(p.Conceded.ToString(), T("concededCount")),
-                        Stat(p.WinStreak.ToString(), T("streak")),
-                        Stat(p.BestStreak.ToString(), T("bestStreak"))),
+                        Stat(p.Conceded.ToString(), T("concededCount"))),
+                    Ui.Text(T("statsNote"), "caption center"),
                     Ui.Button(T("resetScore"), "btn-secondary", ConfirmReset)));
         }
 
@@ -365,8 +368,23 @@ namespace Bhabhi.UI.Screens
         public override VisualElement Build() => Ui.Box("screen", Ui.Header(T("back"), T("rules"), OnBack), Content());
 
         /// <summary>Shared with the in-game menu.</summary>
-        public static VisualElement Content() => Ui.Scroll(Enumerable.Range(1, Sections)
-            .Select(i => Ui.Box("panel", Ui.Text(T("r" + i + "t"), "heading gold"), Ui.Text(T("r" + i + "b"), "body"))).ToArray());
+        public static VisualElement Content() => TextPanels("r", Sections);
+
+        /// <summary>One panel per numbered text: {prefix}1t is the first title and {prefix}1b its body.</summary>
+        public static VisualElement TextPanels(string prefix, int count) => Ui.Scroll(Enumerable.Range(1, count)
+            .Select(i => Ui.Box("panel", Ui.Text(T(prefix + i + "t"), "heading gold"), Ui.Text(T(prefix + i + "b"), "body"))).ToArray());
+    }
+
+    /// <summary>Google Play wants the policy inside the app too. Same content as docs/privacy-policy.md, as text because the game is offline.</summary>
+    internal sealed class PrivacyScreen : AppScreen
+    {
+        private const int Sections = 4;
+
+        public PrivacyScreen(App app) : base(app) { }
+
+        public override VisualElement Build() => Ui.Box("screen", Ui.Header(T("back"), T("privacy"), OnBack), RulesScreen.TextPanels("v", Sections));
+
+        public override void OnBack() => App.ShowSettings();
     }
 
     internal sealed class SettingsScreen : AppScreen
@@ -375,7 +393,7 @@ namespace Bhabhi.UI.Screens
 
         public override VisualElement Build() =>
             Ui.Box("screen", Ui.Header(T("back"), T("settings"), OnBack),
-                Ui.Scroll(Content(App, App.ShowSettings).Prepend(ScoreScreen.ProfilePanel(App)).ToArray()));
+                Ui.Scroll(Content(App, App.ShowSettings).Prepend(ScoreScreen.ProfilePanel(App)).Append(Ui.Button(T("privacy"), "btn-secondary", App.ShowPrivacy)).ToArray()));
 
         /// <summary>Shared with the in-game menu. <paramref name="rebuild"/> refreshes the texts after a language change.</summary>
         public static VisualElement[] Content(App app, Action rebuild)

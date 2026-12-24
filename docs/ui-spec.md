@@ -5,7 +5,7 @@ Images are in `artifacts/design/new/`. IDs are screens in Stitch project `105999
 
 | Screen | Image | Stitch ID |
 |:--|:--|:--|
-| Home | `home.png` | `1ff273bacf0148eebe00282899be9fbe` |
+| Home | `home.png` | `25d2be14c65d47f6a188fd832d28f2c5` |
 | Solo setup | `setup.png` | `78fb61a3715843549835f9bdf10860f9` |
 | Family setup | `family-setup.png` | `5e484f3a65214254992068357acc6d94` |
 | Game table | `game.png` | `1f4018ccb0b04315afb956934d562e3b` |
@@ -14,12 +14,14 @@ Images are in `artifacts/design/new/`. IDs are screens in Stitch project `105999
 | Game table, six players | `game-6-players.png` | `d70fc8fbc5e94e7ab72e82afecd7a840` |
 | Privacy shield | `privacy-shield.png` | `ec721a79fddc4bb0b6af2b3d57a46372` |
 | Result | `result.png` | `00334e9707d94fba94fa6764771ebdad` |
-| Score / profile | `score.png` | `33f9f2dfca9048c69027a41b4ffb24ec` |
-| Settings | `settings.png` | `16ea56db321f406191a9ee3b4d71a730` |
+| Score / profile | `score.png` | `c021b186a5894640acf795f12c190ec5` |
+| Settings | `settings.png` | `b8238459aa7b4ea1b390e0d561af5e83` |
+| Resume game | `resume.png` | `93b7593c9de3490f9a0c0cea63df0f30` |
+| Privacy policy | `privacy-policy.png` | `a377cffea757451cad0dae1707146ba2` |
 | Rules | `rules.png` | `a6df7220b930400e80847af4bca5c078` |
 
 ## Home
-Title, profile card (name, safe rate, points), Play Solo, Family / Friends, then Rules, Score, Settings.
+Title, profile card (name, winning percentage, points), Play Solo, Family / Friends, then Rules, Score, Settings.
 
 ## Setup
 - Solo: 4/5/6 players, Easy/Medium/Hard, Start. It never asks for names; each new match picks random opponent names (`PlayerNames.PickRandom`).
@@ -54,11 +56,13 @@ Shown between two different human players, including the last handover; once the
 Outcome banner, everyone in finish order with points (never 0 or less, game-rules.md §5), the Bhabhi row in red, trick count, duration. Play Again (next dealer), Restart (same dealer), Home.
 
 ## Score / profile
-Name, avatar, points, games, safe finishes, Bhabhi count, conceded, safe rate, streak, reset with confirmation.
+Name, avatar, then tiles in this order: winning % (one decimal when needed), wins / games, points, current streak (the label says winning or losing), longest winning streak, longest losing streak, times Bhabhi, conceded. A note says that a safe finish is a win and only solo games count. Reset with confirmation.
 
 ## Settings
-Name and avatar colour at the top (same as on Score; the name is your seat in solo). Language (Hinglish, English, हिन्दी), table theme, sound, vibration, show legal cards, trick 1 protected, strict A♠ lead, take from left, loser label (Bhabhi, Pabho, Donkey), four-colour deck, last-card rule (Waste draw / Neighbour draw / Free escape: three choices, not the toggle in the image), handedness (Play button side), reduce motion, speed 1x/2x. Changes apply at once and are saved. Rule changes apply from the next match.
+Name and avatar colour at the top (same as on Score; the name is your seat in solo). Language (Hinglish, English, हिन्दी), table theme, sound, vibration, show legal cards, trick 1 protected, strict A♠ lead, take from left, loser label (Bhabhi, Pabho, Donkey), four-colour deck, last-card rule (Waste draw / Neighbour draw / Free escape: three choices, not the toggle in the image), handedness (Play button side), reduce motion, speed 1x/2x. Changes apply at once and are saved. Rule changes apply from the next match. The last button opens the privacy policy (not in the in-game menu).
+
+## Privacy policy
+Four text panels. Same content as `docs/privacy-policy.md`; change both together.
 
 ## Known faults in the images (do not copy)
 - `game.png`: hand unsorted, trick covers a seat, hint hidden behind a card.
-- `score.png`: exported with a white background; use the dark felt background.

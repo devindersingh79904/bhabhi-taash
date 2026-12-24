@@ -42,8 +42,34 @@ Release-type APK (IL2CPP, ARM64, debug-signed) on an emulator with Android 17, 1
 
 Found and fixed: menus and pop-ups stayed green in the Classic and Midnight themes; "1 cards" beside a seat.
 
+## Real phone test, 2026-12-24
+Samsung Galaxy S24 Ultra, Android 17, 1080x2340. Suites on the same code: core 187 / 187 (with the simulations), edit mode 15 / 15, play mode 52 / 52, plus the 2 store screenshot runs.
+
+| Check | Result |
+|:--|:--|
+| Update over an older version | Pass: name, score and the unfinished match kept |
+| App closed in the middle of a match, then Play | Pass: Resume brings back the same cards, trick and turn |
+| Finishing a resumed match; New game instead of Resume | Pass: each counted exactly once |
+| Home keeps the match; Family match resumes behind the privacy shield | Pass; the match is black in screenshots |
+| Winning %, current streak, longest winning and losing streak | Pass: 1 win in 6 games shows 16.7%, streaks 1 / 1 / 2, kept after closing |
+| Vibration | Pass: every request finished; off stops it. The strength is a matter of taste for the owner |
+| Sound output | Pass: recorded sounds, 48 kHz, no interruption during a match. How it sounds is for the owner to judge |
+| Frame time and memory during a match | 16.6 ms typical, 17.0 ms worst, 372 MB |
+| Privacy policy page, themes, languages, keyboard, Back | Pass |
+
+## Small offline phone and store bundle, 2026-12-24
+Emulator, Android 17, 720x1600 (360 dp wide), 4 GB, no network at all.
+
+| Check | Result |
+|:--|:--|
+| Whole game without a network | Pass; the app has no internet permission |
+| Android backup, full uninstall, reinstall | Pass: score, streaks and unfinished match identical |
+| Memory pressure while in the background | Pass: match still there, 439 MB |
+| App bundle (AAB) signed with a throwaway key: validated, installed, played | Pass: target API 36, ARM64, 16 KB alignment, vibration permission only |
+
 ## Not verified
-Real phone: vibration, frame rate, other screen sizes. Release signing and the signed bundle (AAB) need the owner's key.
+- A real low-end phone. The emulator had a small screen, but not a slow processor.
+- The final signed bundle: it needs the owner's upload key. The privacy policy still needs a public web address.
 
 ## Deliberate differences from ticket text
 `docs/game-rules.md` (from BHABI-2) wins over later tickets:

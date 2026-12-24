@@ -119,7 +119,7 @@ namespace Bhabhi.PlayTests
             var screens = new (string, System.Action)[]
             {
                 ("home", _app.ShowHome), ("intro", _app.ShowIntro), ("solo", () => _app.ShowSetup(false)), ("family", () => _app.ShowSetup(true)),
-                ("rules", _app.ShowRules), ("score", _app.ShowScore), ("settings", _app.ShowSettings),
+                ("rules", _app.ShowRules), ("score", _app.ShowScore), ("settings", _app.ShowSettings), ("privacy", _app.ShowPrivacy),
             };
             foreach ((string name, System.Action show) in screens)
             {
@@ -426,7 +426,8 @@ namespace Bhabhi.PlayTests
             string kind = width == 360 ? "phone" : "tablet";
             _pixelScale = width == 360 ? 3 : 2;
             yield return Launch(width, width == 360 ? 640 : 1280, 0.3f);
-            _app.Data.Profile.Name = "Asha";
+            PlayerProfile p = _app.Data.Profile;
+            (p.Name, p.GamesPlayed, p.Escapes, p.Points) = ("Asha", 12, 9, 34);
             _app.ShowHome();
             yield return Capture($"store-{kind}-1-home");
             _app.ShowSetup(true);
@@ -615,6 +616,48 @@ namespace Bhabhi.PlayTests
             _app.Back();
             yield return new WaitForSecondsRealtime(0.3f);
             Assert.That(game.PlayedTime, Is.GreaterThan(paused));
+        }
+
+        [UnityTest]
+        public IEnumerator ScoreShowsWinPercentAndBothStreaks([Values(Language.Hinglish, Language.English, Language.Hindi)] Language language)
+        {
+            yield return Launch(360, 640);
+            _app.Data.Settings.Language = language;
+            _app.ApplySettings();
+            PlayerProfile p = _app.Data.Profile;
+            (p.GamesPlayed, p.Escapes, p.BhabhiCount, p.Conceded, p.Points) = (1203, 802, 390, 11, 2719);
+            (p.WinStreak, p.BestStreak, p.LossStreak, p.WorstStreak) = (0, 12, 10, 14);
+            string[] Shown(string style) => _app.Root.Query<Label>(className: style).ToList().Select(l => l.text).ToArray();
+
+            _app.ShowScore();
+            yield return Capture($"score-full-{language}");
+            Assert.That(Shown("stat-value"), Is.EqualTo(new[] { "66.7%", "802 / 1203", Strings.Get("points", 2719), "10", "12", "14", "390", "11" }));
+            Assert.That(Shown("caption"), Has.Member(Strings.Get("streakLoss")));
+
+            (p.WinStreak, p.LossStreak) = (4, 0);
+            _app.ShowScore();
+            yield return null;
+            Assert.That(Shown("stat-value")[3], Is.EqualTo("4"));
+            Assert.That(Shown("caption"), Has.Member(Strings.Get("streakWin")));
+
+            p.ResetStats();
+            _app.ShowScore();
+            yield return null;
+            Assert.That(Shown("stat-value"), Is.EqualTo(new[] { "0%", "0 / 0", Strings.Get("points", 0), "0", "0", "0", "0", "0" }));
+            Assert.That(Shown("caption"), Has.Member(Strings.Get("streakNone")));
+        }
+
+        [UnityTest]
+        public IEnumerator PrivacyPolicyOpensFromSettingsAndGoesBack()
+        {
+            yield return Launch();
+            _app.ShowSettings();
+            yield return null;
+            Click(Strings.Get("privacy"));
+            yield return null;
+            Assert.That(_app.CurrentScreen, Is.InstanceOf<PrivacyScreen>());
+            _app.Back();
+            Assert.That(_app.CurrentScreen, Is.InstanceOf<SettingsScreen>());
         }
 
         [UnityTest]

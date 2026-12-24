@@ -47,6 +47,40 @@ namespace Bhabhi.Core.Tests
         }
 
         [Test]
+        public void StreaksCountWinsAndLossesAndKeepTheLongest()
+        {
+            var p = new PlayerProfile();
+            Assert.That(p.WinPercent(), Is.Zero, "no games yet");
+            void Play(string games)
+            {
+                foreach (char g in games) p.Record(g == 'W' ? Result(3) : Result(0, g == 'L' ? EndReason.LastPlayerHolding : EndReason.Conceded), 0);
+            }
+            int[] Streaks() => new[] { p.WinStreak, p.BestStreak, p.LossStreak, p.WorstStreak };
+            Play("WWW");
+            Assert.That(Streaks(), Is.EqualTo(new[] { 3, 3, 0, 0 }));
+            Play("LCL");
+            Assert.That(Streaks(), Is.EqualTo(new[] { 0, 3, 3, 3 }), "giving up is a loss too");
+            Play("W");
+            Assert.That(Streaks(), Is.EqualTo(new[] { 1, 3, 0, 3 }));
+            Play("LL");
+            Assert.That(Streaks(), Is.EqualTo(new[] { 0, 3, 2, 3 }), "a shorter streak never replaces the longest");
+            Assert.That(p.WinPercent(), Is.EqualTo(400.0 / 9).Within(1e-9));
+        }
+
+        [Test]
+        public void ASaveFromBeforeLosingStreaksKeepsItsScore()
+        {
+            var d = new SaveData();
+            d.Profile.Record(Result(3), 0);
+            string old = string.Join("\n", SaveCodec.Encode(d).Split('\n').Where(l => !l.StartsWith("lossStreak") && !l.StartsWith("worstStreak") && !l.StartsWith("checksum")));
+            uint hash = 2166136261;
+            foreach (byte b in System.Text.Encoding.UTF8.GetBytes(old)) hash = unchecked((hash ^ b) * 16777619);
+            Assert.That(SaveCodec.TryDecode(old + "checksum=" + hash.ToString("x8") + "\n", out SaveData back));
+            Assert.That(new[] { back.Profile.GamesPlayed, back.Profile.Escapes, back.Profile.BestStreak, back.Profile.LossStreak, back.Profile.WorstStreak },
+                Is.EqualTo(new[] { 1, 1, 1, 0, 0 }));
+        }
+
+        [Test]
         public void SaveRoundTripsEveryField()
         {
             var d = new SaveData();
@@ -86,7 +120,7 @@ namespace Bhabhi.Core.Tests
             p.Record(Result(0), 0);
             p.ResetStats();
             Assert.That((p.Name, p.Avatar), Is.EqualTo(("Asha", 2)));
-            Assert.That(new[] { p.GamesPlayed, p.Escapes, p.BhabhiCount, p.Conceded, p.WinStreak, p.BestStreak, p.Points }, Is.All.Zero);
+            Assert.That(new[] { p.GamesPlayed, p.Escapes, p.BhabhiCount, p.Conceded, p.WinStreak, p.BestStreak, p.LossStreak, p.WorstStreak, p.Points }, Is.All.Zero);
         }
 
         [Test]

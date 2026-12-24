@@ -188,6 +188,8 @@ namespace Bhabhi.UI
 
         public void ShowSettings() => Show(new SettingsScreen(this));
 
+        public void ShowPrivacy() => Show(new PrivacyScreen(this));
+
         public void ShowIntro() => Show(new IntroScreen(this));
 
         /// <summary>Opens the setup page, or first offers the unfinished match.</summary>

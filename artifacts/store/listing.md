@@ -21,6 +21,10 @@ THE RULES YOU KNOW
 • You can't escape by winning with your last card
 • House rules in Settings: first-trick thulla, strict Ace lead, last-card rule, take from left
 
+KEEP YOUR GAME AND YOUR RECORD
+• Close the app at any time and resume the same match later
+• Winning percentage, current streak, and longest winning and losing streaks
+
 EASY TO USE
 • Hinglish, English and हिन्दी
 • Playable cards are highlighted, with a hint on every turn
@@ -31,7 +35,7 @@ NO CATCH
 • Fully offline, with no account
 • No ads and no purchases
 • No betting, coins or real money
-• Your scores stay on your phone
+• Your scores are saved on your phone and never sent to us
 
 **Category:** Card. **Tags:** Card, Offline, Casual.
 
@@ -52,11 +56,12 @@ Category: Game. Violence, fear, sexual content, language, drugs: No. Gambling, s
 Collects or shares user data: **No**. Name, scores and settings are stored only on the device. There is no network code, analytics or ad SDK. Before submitting, confirm in the release manifest that the INTERNET permission is absent.
 
 ## Privacy policy
-Text: `docs/privacy-policy.md`. Google needs it at a public web address; this repository is private, so host it elsewhere.
+Text: `docs/privacy-policy.md`. Google needs it at a public web address; this repository is private, so host it elsewhere. The app also shows it (Settings > Privacy policy), which Google asks for too.
 
 ## Release checks
-- [ ] Android Build Support installed; `Bhabhi > Build Android App Bundle` succeeds
-- [ ] Signed with an upload key kept outside git
-- [ ] Target API 36, ARM64, native libraries aligned for 16 KB pages
-- [ ] Merged manifest has VIBRATE and not INTERNET
-- [ ] Smoke test on a phone: play, vibration, back button, pause and resume, recent-apps view hidden in family mode
+- [x] Android Build Support installed; `Bhabhi > Build Android App Bundle` succeeds
+- [ ] Signed with the owner's upload key kept outside git (tested with a throwaway key only)
+- [ ] Privacy policy at a public web address
+- [x] Target API 36, ARM64, native libraries aligned for 16 KB pages
+- [x] Merged manifest has VIBRATE and not INTERNET
+- [x] Smoke test on a phone: play, vibration, back button, pause and resume, recent-apps view hidden in family mode

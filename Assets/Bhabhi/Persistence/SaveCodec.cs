@@ -30,6 +30,8 @@ namespace Bhabhi.Persistence
             Add("bhabhi", p.BhabhiCount);
             Add("streak", p.WinStreak);
             Add("bestStreak", p.BestStreak);
+            Add("lossStreak", p.LossStreak);
+            Add("worstStreak", p.WorstStreak);
             Add("conceded", p.Conceded);
             Add("points", p.Points);
             Add("language", s.Language);
@@ -74,6 +76,8 @@ namespace Bhabhi.Persistence
             p.BhabhiCount = v.Count("bhabhi");
             p.WinStreak = v.Count("streak");
             p.BestStreak = v.Count("bestStreak");
+            p.LossStreak = v.Count("lossStreak");
+            p.WorstStreak = v.Count("worstStreak");
             p.Conceded = v.Count("conceded");
             p.Points = v.Count("points");
 
