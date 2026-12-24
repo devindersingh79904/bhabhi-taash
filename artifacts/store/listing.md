@@ -62,7 +62,7 @@ Address for Play Console: https://devindersingh79904.github.io/bhabhi-privacy/ (
 - [x] Android Build Support installed; `Bhabhi > Build Android App Bundle` succeeds
 - [ ] Signed with the owner's upload key kept outside git (tested with a throwaway key only)
 - [x] Privacy policy at a public web address
-- [ ] App name decided (see `artifacts/research/app-name-research.md`)
+- [x] App name: the owner chose to keep "Bhabhi" for now (24 December 2026; see `artifacts/research/app-name-research.md`)
 - [x] Target API 36, ARM64, native libraries aligned for 16 KB pages
 - [x] Merged manifest has VIBRATE and not INTERNET
 - [x] Smoke test on a phone: play, vibration, back button, pause and resume, recent-apps view hidden in family mode

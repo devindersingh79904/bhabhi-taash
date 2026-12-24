@@ -10,4 +10,6 @@
 
 Only the visible part of each result page was checked. Trademarks were not checked.
 
-Recommended: **Thulla Adda: Bhabhi Card Game** (29 characters). It is distinct and keeps both search words.
+Decision (24 December 2026): the owner keeps **Bhabhi** for now.
+
+Suggested alternative: **Thulla Adda: Bhabhi Card Game** (29 characters). It is distinct and keeps both search words.
