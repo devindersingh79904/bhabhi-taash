@@ -19,6 +19,7 @@ One purpose per file; read in the given order before touching code or docs. Keep
 | [DESIGN.md](../DESIGN.md) | exists | Design tokens, themes, components and accessibility rules. |
 | [ui-spec.md](ui-spec.md) | exists | Per-screen layout, states and copy, with Stitch screen IDs and known design faults. |
 | [privacy-policy.md](privacy-policy.md) | exists | Public privacy policy for the Play listing. The app shows a short version (`v1`-`v4` in `Strings.cs`); change both together. |
+| [release.md](release.md) | exists | Making a signed release with GitHub Actions: steps, version numbers, secrets, failures. |
 | [play-store-listing.md](play-store-listing.md) | exists | Final Play Store title, descriptions and keywords. |
 
 ## Rule-of-thumb updates

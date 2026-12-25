@@ -80,7 +80,7 @@ namespace Bhabhi.Editor
             AppConfig config = AppConfig.Load(".env");
             PlayerSettings.companyName = "Devinder Singh Panesar";
             PlayerSettings.productName = "Bhabhi Taash";
-            PlayerSettings.bundleVersion = "1.0.0";
+            PlayerSettings.bundleVersion = Argument("-buildVersion") ?? "1.0.0";
             // Android takes the focus away while it turns the screen and gives it back once the app has drawn. An app that stops drawing without focus never gets it back.
             PlayerSettings.runInBackground = true;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -93,7 +93,7 @@ namespace Bhabhi.Editor
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)config.MinSdk;
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
-            PlayerSettings.Android.bundleVersionCode = config.VersionCode;
+            PlayerSettings.Android.bundleVersionCode = Argument("-androidVersionCode") is string code ? int.Parse(code) : config.VersionCode;
             ShowSystemBars();
             PlayerSettings.SplashScreen.logos = new[] { PlayerSettings.SplashScreenLogo.Create(2, SplashLogo()) };
             PlayerSettings.SplashScreen.backgroundColor = new Color32(0x07, 0x24, 0x16, 255);
@@ -160,16 +160,25 @@ namespace Bhabhi.Editor
         /// <summary>Release bundles must be signed with the upload key, whose details stay out of the project.</summary>
         private static void UseReleaseKey()
         {
-            string Need(string name)
+            string Need(string name, string argument)
             {
                 string value = System.Environment.GetEnvironmentVariable(name);
-                return string.IsNullOrEmpty(value) ? throw new BuildFailedException("Set " + name + " to sign the release bundle (see .env.example).") : value;
+                if (string.IsNullOrEmpty(value)) value = Argument(argument);
+                return value ?? throw new BuildFailedException("Set " + name + " to sign the release bundle (see .env.example).");
             }
             PlayerSettings.Android.useCustomKeystore = true;
-            PlayerSettings.Android.keystoreName = Need("BHABHI_KEYSTORE");
-            PlayerSettings.Android.keystorePass = Need("BHABHI_KEYSTORE_PASSWORD");
-            PlayerSettings.Android.keyaliasName = Need("BHABHI_KEY_ALIAS");
-            PlayerSettings.Android.keyaliasPass = Need("BHABHI_KEY_PASSWORD");
+            PlayerSettings.Android.keystoreName = Need("BHABHI_KEYSTORE", "-androidKeystoreName");
+            PlayerSettings.Android.keystorePass = Need("BHABHI_KEYSTORE_PASSWORD", "-androidKeystorePass");
+            PlayerSettings.Android.keyaliasName = Need("BHABHI_KEY_ALIAS", "-androidKeyaliasName");
+            PlayerSettings.Android.keyaliasPass = Need("BHABHI_KEY_PASSWORD", "-androidKeyaliasPass");
+        }
+
+        /// <summary>A value from Unity's command line, which is how the GitHub release build passes its settings. Null when absent or empty.</summary>
+        private static string Argument(string name)
+        {
+            string[] all = System.Environment.GetCommandLineArgs();
+            int at = System.Array.IndexOf(all, name);
+            return at < 0 || at + 1 >= all.Length || all[at + 1].Length == 0 ? null : all[at + 1];
         }
 
         private static void BuildPlayer(bool bundle)
@@ -177,7 +186,7 @@ namespace Bhabhi.Editor
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Select(s => s.path).ToArray(),
-                locationPathName = "Builds/bhabhi-taash." + (bundle ? "aab" : "apk"),
+                locationPathName = Argument("-customBuildPath") ?? "Builds/bhabhi-taash." + (bundle ? "aab" : "apk"),
                 target = BuildTarget.Android,
             });
             if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException("Android build failed: " + report.summary.result);

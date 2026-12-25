@@ -1,0 +1,137 @@
+name: Android release
+
+# Setup, secrets and problems: docs/release.md
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to the Play internal test track
+        type: boolean
+        default: false
+      update_priority:
+        description: In-app update priority (0-3 offer, 4-5 required)
+        type: choice
+        options: ["0", "1", "2", "3", "4", "5"]
+        default: "2"
+
+permissions:
+  contents: read
+
+# Two releases at once could reach Google Play in the wrong order.
+concurrency:
+  group: android-release
+
+jobs:
+  check:
+    name: Tests and settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.name }}
+      code: ${{ steps.version.outputs.code }}
+    steps:
+      - name: Check that every secret is set
+        env:
+          UPLOAD: ${{ inputs.upload || github.event_name == 'push' }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEYALIAS_NAME: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          ANDROID_KEYALIAS_PASS: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          names="UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASS ANDROID_KEYALIAS_NAME ANDROID_KEYALIAS_PASS"
+          if [ "$UPLOAD" = true ]; then names="$names PLAY_SERVICE_ACCOUNT_JSON"; fi
+          missing=0
+          for name in $names; do
+            if [ -z "${!name}" ]; then echo "::error::Secret $name is not set. See docs/release.md."; missing=1; fi
+          done
+          exit $missing
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Choose the version
+        id: version
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          name="${TAG#v}"
+          if [ -z "$name" ]; then name=$(sed -n 's/^  bundleVersion: //p' ProjectSettings/ProjectSettings.asset | tr -d '\r'); fi
+          if ! [[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::'$name' is not a version like 1.2.3"; exit 1; fi
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 9 ]; then echo "::error::Start a new run: a tenth attempt would reuse the next run's version code"; exit 1; fi
+          # Rises with every run and every re-run, so Google Play never sees the same code twice. Codes up to 100 are left for builds made by hand.
+          code=$((100 + GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))
+          { echo "name=$name"; echo "code=$code"; } >> "$GITHUB_OUTPUT"
+          echo "Version $name, code $code" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test Bhabhi.DotNet.sln
+
+  build:
+    name: Signed app bundle
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-Android-
+      - name: Build
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          customImage: unityci/editor:6000.7.1f1-android-4
+          buildMethod: Bhabhi.Editor.ProjectSetup.BuildBundle
+          buildName: bhabhi-taash
+          androidExportType: androidAppBundle
+          versioning: Custom
+          version: ${{ needs.check.outputs.version }}
+          androidVersionCode: ${{ needs.check.outputs.code }}
+          androidKeystoreName: upload.keystore
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+      - name: Check the signature
+        run: |
+          jarsigner -verify build/Android/bhabhi-taash.aab | tee result.txt
+          grep -q '^jar verified' result.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bhabhi-taash-${{ needs.check.outputs.version }}-${{ needs.check.outputs.code }}
+          path: build/Android/bhabhi-taash.aab
+          if-no-files-found: error
+          retention-days: 30
+
+  upload:
+    name: Play internal track
+    needs: [check, build]
+    if: inputs.upload || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bhabhi-taash-${{ needs.check.outputs.version }}-${{ needs.check.outputs.code }}
+      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.devinder.bhabhitaash
+          releaseFiles: bhabhi-taash.aab
+          track: internal
+          status: completed
+          inAppUpdatePriority: ${{ inputs.update_priority || '2' }}
+          whatsNewDirectory: release-notes
