@@ -19,3 +19,4 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet test Bhabhi.DotNet.sln
+      - run: python3 .github/scripts/test_play_release.py

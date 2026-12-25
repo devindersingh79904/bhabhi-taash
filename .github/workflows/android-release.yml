@@ -10,6 +10,9 @@ on:
         description: Upload to the Play internal test track
         type: boolean
         default: false
+      version:
+        description: Version name such as 1.1.0 (empty = the one in the project)
+        type: string
       update_priority:
         description: In-app update priority (0-3 offer, 4-5 required)
         type: choice
@@ -55,7 +58,7 @@ jobs:
       - name: Choose the version
         id: version
         env:
-          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
         run: |
           name="${TAG#v}"
           if [ -z "$name" ]; then name=$(sed -n 's/^  bundleVersion: //p' ProjectSettings/ProjectSettings.asset | tr -d '\r'); fi
