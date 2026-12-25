@@ -345,7 +345,7 @@ namespace Bhabhi.UI.Screens
         private IEnumerator Move(IReadOnlyList<VisualElement> cards, Func<int, Vector2> from, Func<int, Vector2> to)
         {
             float duration = Settings.ReduceMotion ? 0 : Settings.FastBots ? PlaySeconds / 2 : PlaySeconds;
-            for (float t = 0; t < duration; t += Time.unscaledDeltaTime)
+            for (float t = 0; t < duration; t += UnpausedDeltaTime)
             {
                 float eased = 1 - Mathf.Pow(1 - t / duration, 3);
                 for (int i = 0; i < cards.Count; i++) PutCard(cards[i], Vector2.Lerp(from(i), to(i), eased));
@@ -367,11 +367,13 @@ namespace Bhabhi.UI.Screens
 
         private IEnumerator Wait(float seconds) => WaitExactly(Settings.FastBots ? seconds * 0.6f : seconds);
 
-        private static IEnumerator WaitExactly(float seconds)
+        private IEnumerator WaitExactly(float seconds)
         {
-            float end = Time.realtimeSinceStartup + seconds * App.WaitScale;
-            while (Time.realtimeSinceStartup < end) yield return null;
+            for (float t = 0; t < seconds * App.WaitScale; t += UnpausedDeltaTime) yield return null;
         }
+
+        /// <summary>Zero behind the pause menu or a question, so animations and bot thinking stop where they are.</summary>
+        private float UnpausedDeltaTime => Paused ? 0 : Time.unscaledDeltaTime;
 
         private void ShowReactions(GameEvent e)
         {
@@ -578,29 +580,48 @@ namespace Bhabhi.UI.Screens
 
         private void OpenPauseMenu()
         {
-            _pauseMenu = Ui.Box("overlay shield",
-                Ui.Header(T("back"), T("menu"), ClosePauseMenu),
-                Ui.Scroll(SettingsScreen.Content(App, () => { _pauseMenu.RemoveFromHierarchy(); OpenPauseMenu(); })),
-                Ui.Box("pills",
-                    Ui.Button(T("rules"), "pill btn-secondary", ShowRules),
-                    Ui.Button(T("restart"), "pill btn-secondary", () => ConfirmLeave(App.Restart)),
-                    Ui.Button(T("home"), "pill btn-secondary", GoHome)));
-            _pauseMenu.AddToClassList("sheet");
+            _pauseMenu = Ui.Box("overlay", Ui.Box("panel dialog stack",
+                Ui.Text(T("paused"), "heading center"),
+                Ui.Text(T("pausedInfo"), "caption center"),
+                Ui.Button(T("continue"), "btn-primary", ClosePauseMenu),
+                Ui.Button(T("rules"), "btn-secondary", ShowRules),
+                Ui.Button(T("settings"), "btn-secondary", ShowSettings),
+                Ui.Button(T("restart"), "btn-secondary", () => ConfirmLeave(App.Restart)),
+                Ui.Button(T("home"), "btn-secondary", () => ConfirmLeave(App.ShowHome))));
+            _pauseMenu.name = "pause";
             _screen.Add(_pauseMenu);
         }
 
-        /// <summary>Named as a dialog so the back button closes it and returns to the menu.</summary>
-        private void ShowRules()
+        private void ShowRules() => ShowSheet(T("rules"), RulesScreen.Content());
+
+        private void ShowSettings()
+        {
+            VisualElement sheet = null;
+            sheet = ShowSheet(T("settings"), Ui.Scroll(SettingsScreen.Content(App, () =>
+            {
+                // The language changed: the menu underneath needs its new texts too.
+                sheet.RemoveFromHierarchy();
+                _pauseMenu.RemoveFromHierarchy();
+                OpenPauseMenu();
+                ShowSettings();
+            })));
+        }
+
+        /// <summary>A full page over the pause menu. Named as a dialog so the back button closes it and returns to the menu.</summary>
+        private VisualElement ShowSheet(string title, VisualElement content)
         {
             VisualElement sheet = Ui.Box("overlay shield sheet");
             sheet.name = "dialog";
-            sheet.Add(Ui.Header(T("back"), T("rules"), sheet.RemoveFromHierarchy));
-            sheet.Add(RulesScreen.Content());
+            sheet.Add(Ui.Header(T("back"), title, sheet.RemoveFromHierarchy));
+            sheet.Add(content);
             _screen.Add(sheet);
+            return sheet;
         }
 
+        /// <summary>Continues exactly where the match stopped. Everything is drawn again because settings may have changed.</summary>
         private void ClosePauseMenu()
         {
+            Card? selected = _selected?.Card;
             _pauseMenu.RemoveFromHierarchy();
             _pauseMenu = null;
             _play.text = T("play");
@@ -608,23 +629,14 @@ namespace Bhabhi.UI.Screens
             _screen.Q(className: "game-bar").Q<Button>().text = T("menu");
             _table.Q<TableFelt>().MarkDirtyRepaint();
             RefreshSeats();
+            // The cards on screen, not the engine's: a move that is still being animated must not show early.
+            ShowHand(_handViews.Select(v => v.Card).ToList());
+            if (selected != null) Select(_handViews.FirstOrDefault(v => v.Card == selected));
             RefreshTurn();
-            RefreshHand();
             if (_shield != null) FillShield();
         }
 
-        /// <summary>The match stays saved for later. Once the solo player is safe nothing is left to decide, so it is settled instead.</summary>
-        private void GoHome()
-        {
-            if (!_session.IsPassAndPlay && !_session.Engine.IsActive(0))
-            {
-                ConfirmLeave(App.ShowHome);
-                return;
-            }
-            App.SaveMatch();
-            App.ShowHome();
-        }
-
+        /// <summary>Restart and Home both give the match up, so both ask first.</summary>
         private void ConfirmLeave(Action next)
         {
             bool costs = _session.IsPassAndPlay || _session.Engine.IsActive(0);
@@ -635,7 +647,7 @@ namespace Bhabhi.UI.Screens
                 _session.Leave();
                 App.RecordResult(_session);
                 next();
-            }, T("keepPlaying"));
+            }, T("cancel"));
         }
 
         private sealed class SeatView : VisualElement

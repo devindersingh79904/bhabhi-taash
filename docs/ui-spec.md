@@ -9,6 +9,7 @@ Images are in `artifacts/design/new/`. IDs are screens in Stitch project `105999
 | Solo setup | `setup.png` | `78fb61a3715843549835f9bdf10860f9` |
 | Family setup | `family-setup.png` | `5e484f3a65214254992068357acc6d94` |
 | Game table | `game.png` | `1f4018ccb0b04315afb956934d562e3b` |
+| Pause menu | `pause-menu.png` | `9907854df72b471eb3bbdf5e9e30e5af` |
 | Take from left | `game-take-from-left-modal.png` | `9df372ca3309483eadbd497a33f07812` |
 | Game table, five players | `game-5-players.png` | `96b9d7d7961f4e2a94e94665dbf0e4bb` |
 | Game table, six players | `game-6-players.png` | `d70fc8fbc5e94e7ab72e82afecd7a840` |
@@ -37,8 +38,13 @@ Title, profile card (name, winning percentage, points), Play Solo, Family / Frie
 - Hint line above the hand: "Follow ♠", or "Void: any card is a thulla".
 - Long-press the left neighbour before leading, or press the "Take from left" button, opens the take-from-left dialog. Releasing early or dragging off cancels. An ineligible press shows the reason.
 - Banners: Thulla, SAFE #N. Bots show a reaction icon only.
-- The menu has settings, Rules, Restart and Home.
-- Home keeps the match saved and asks nothing. Restart asks for confirmation and counts as conceded. Once the solo player is safe, Home settles the match instead.
+
+## Pause menu
+- Menu stops the match at once: bots, animations and the match clock. Buttons, top to bottom: Continue (gold), Rules, Settings, Restart, Home.
+- Continue resumes the exact state, including a card that was selected and an animation that was half done.
+- Rules and Settings open as full pages over the menu. Back returns to the menu, still paused.
+- Restart and Home ask first and count as conceded. Cancel returns to the menu. Once the solo player is safe the question says nothing is lost, and the win counts.
+- Closing the app is not leaving: the match stays saved (see Resume).
 
 ## Sound
 Shuffle once, then a slide per dealing round. A played card slides and then lands. Cards being swept or picked up are gathered. Chimes mark your turn, a thulla, a safe finish and a loss. All follow the sound switch.

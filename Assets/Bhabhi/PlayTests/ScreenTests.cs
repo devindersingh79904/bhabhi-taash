@@ -206,27 +206,81 @@ namespace Bhabhi.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator PauseMenuAndHomeKeepTheMatch()
+        public IEnumerator PauseMenuKeepsTheMatchUntilLeavingIsConfirmed([Values("restart", "home")] string leave)
         {
             yield return Launch(waitScale: 0.02f);
             yield return StartGame("HBBB", 3);
             GameSession session = Session;
-            _app.Back();
+            string before = Cards(session);
+            ScoreCard score = _app.Data.Profile.Score(ScoreMode.Offline);
+            Click(Strings.Get("menu"));
             yield return Capture("pause");
-            _app.Data.Settings.Language = Language.Hindi;
-            _app.SettingsChanged();
-            _app.Back();
-            Assert.That(Session, Is.SameAs(session));
+            Assert.That(_app.Root.Q("pause").Query<Button>().ToList().Select(b => b.text),
+                Is.EqualTo(new[] { "continue", "rules", "settings", "restart", "home" }.Select(k => Strings.Get(k))));
+            Click(Strings.Get("continue"));
+            Assert.That((_app.Root.Q("pause"), Cards(session)), Is.EqualTo(((VisualElement)null, before)));
+
+            Click(Strings.Get("menu"));
+            Click(Strings.Get(leave));
+            yield return Capture("leave-" + leave);
+            Click(Strings.Get("cancel"));
+            Assert.That((_app.Root.Q("dialog"), _app.Root.Q("pause") != null), Is.EqualTo(((VisualElement)null, true)), "cancel returns to the menu");
+            Assert.That((Session, Cards(session), score.GamesPlayed), Is.EqualTo((session, before, 0)));
+
+            Click(Strings.Get(leave));
+            Click(Strings.Get("leaveYes"));
+            Assert.That((score.GamesPlayed, score.Conceded), Is.EqualTo((1, 1)));
+            if (leave == "home") Assert.That((_app.CurrentScreen is HomeScreen, _app.Data.Match), Is.EqualTo((true, (SavedMatch)null)));
+            else Assert.That(Session, Is.Not.SameAs(session));
+        }
+
+        [UnityTest]
+        public IEnumerator SettingsOpenFromThePauseMenuAndReturnToIt()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", 3);
+            GameSession session = Session;
+            string before = Cards(session);
+            Click(Strings.Get("menu"));
+            Click(Strings.Get("settings"));
+            yield return Capture("pause-settings");
+            Click("हिन्दी");
+            Assert.That(Strings.Language, Is.EqualTo(Language.Hindi));
+            Assert.That(_app.Root.Query("dialog").ToList().Count, Is.EqualTo(1));
+            Assert.That(_app.Root.Query("pause").ToList().Count, Is.EqualTo(1));
+            Click(Strings.Get("back"));
+            yield return Capture("pause-hindi");
+            Assert.That(_app.Root.Q("dialog"), Is.Null);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(Cards(session), Is.EqualTo(before), "still paused");
+            Click(Strings.Get("continue"));
             yield return Capture("game-hindi");
-            _app.Back();
-            yield return null;
-            Click(Strings.Get("home"));
-            Assert.That(_app.CurrentScreen, Is.InstanceOf<HomeScreen>());
-            Assert.That(_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, Is.Zero);
-            Click(Strings.Get("playSolo"));
-            yield return Capture("resume-hindi");
-            Click(Strings.Get("resumeYes"));
-            Assert.That(Cards(Session), Is.EqualTo(Cards(session)));
+            Assert.That((Session, _app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed), Is.EqualTo((session, 0)));
+        }
+
+        [UnityTest]
+        public IEnumerator ThePauseMenuStopsBotsAndHalfDoneAnimations([Values(SessionPhase.BotTurn, SessionPhase.Replaying)] SessionPhase phase)
+        {
+            yield return Launch();
+            _app.StartRound(new SeededRandomSource(FirstSeedWhereHumanLeads(4)), Seats("HBBB"));
+            yield return Until(() => Session.Phase == SessionPhase.HumanTurn && Hand().Count == 13);
+            Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+            // While a card moves its event has left the queue, so wait until it is on the table but not yet at rest.
+            if (phase == SessionPhase.Replaying) yield return Until(() => _app.Root.Q(className: "trick-card") != null);
+            else
+            {
+                yield return Until(() => Session.Phase == SessionPhase.BotTurn);
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+            Click(Strings.Get("menu"));
+            yield return Frames(2);
+            string Look() => Cards(Session) + string.Join(" ", _app.Root.Query(className: "trick-card").ToList().Select(c => c.worldBound.center.ToString()))
+                + string.Join(" ", _app.Root.Query<Label>(className: "seat-info").ToList().Select(l => l.text));
+            string before = Look();
+            yield return new WaitForSecondsRealtime(2.5f);
+            Assert.That(Look(), Is.EqualTo(before));
+            Click(Strings.Get("continue"));
+            yield return Until(() => Session.Engine.Trick.Count > 1 || Session.Engine.WasteCount > 0);
         }
 
         /// <summary>Closes the app without any warning, as Android does, and opens it again on the same save file.</summary>
@@ -555,10 +609,14 @@ namespace Bhabhi.PlayTests
             _app.Back();
             yield return Frames(2);
             Assert.That(Colour(_app.Root), Is.EqualTo(page));
-            Assert.That(Colour(_app.Root.Q(className: "sheet")), Is.EqualTo(page), "pause menu");
+            Assert.That(Colour(_app.Root.Q("pause").Q(className: "dialog")), Is.EqualTo(dialog), "pause menu");
+            Click(Strings.Get("settings"));
+            yield return Frames(2);
+            Assert.That(Colour(_app.Root.Q(className: "sheet")), Is.EqualTo(page), "settings in the pause menu");
+            _app.Back();
             Click(Strings.Get("restart"));
             yield return Frames(2);
-            Assert.That(Colour(_app.Root.Q(className: "dialog")), Is.EqualTo(dialog));
+            Assert.That(Colour(_app.Root.Q("dialog").Q(className: "dialog")), Is.EqualTo(dialog));
             yield return Capture("theme-" + theme);
         }
 
@@ -879,7 +937,7 @@ namespace Bhabhi.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator ClosingTheMenuClearsTheSelectionAndTheHintComesBack()
+        public IEnumerator ClosingTheMenuKeepsTheSelectionAndTheHintComesBack()
         {
             yield return Launch(waitScale: 0.02f);
             yield return StartGame("HBBB", FirstSeedWhereHumanLeads(4));
@@ -887,9 +945,11 @@ namespace Bhabhi.PlayTests
             Button play = _app.Root.Q<Button>(className: "play");
             Tap(Hand()[0]);
             Assert.That(play.enabledSelf, Is.True);
+            string selected = ((CardView)Hand()[0]).Card.ToDisplayString();
             _app.Back();
             _app.Back();
-            Assert.That(play.enabledSelf, Is.False);
+            CardView on = _app.Root.Q<CardView>(className: "hand-card-on");
+            Assert.That((play.enabledSelf, on?.Card.ToDisplayString()), Is.EqualTo((true, selected)));
             ((GameScreen)_app.CurrentScreen).AskTake(2);
             Label hint = _app.Root.Q<Label>(className: "hint");
             Assert.That(hint.text, Is.EqualTo(Strings.Get("errLeft")));
