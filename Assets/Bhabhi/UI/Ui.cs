@@ -89,18 +89,18 @@ namespace Bhabhi.UI
             if (field != null && view.contentContainer.Contains(field)) view.ScrollTo(field);
         }
 
-        /// <summary>A question over everything else. Returns it so callers can remove it.</summary>
-        public static VisualElement Dialog(App app, string title, string body, string yes, string yesClass, Action onYes, string no, Action onNo = null, string noClass = "btn-secondary")
+        /// <summary>A question over everything else, with a single button when <paramref name="no"/> is null. Returns it so callers can remove it.</summary>
+        public static VisualElement Dialog(App app, string title, string body, string yes, string yesClass, Action onYes, string no, Action onNo = null, string noClass = "btn-secondary", VisualElement extra = null)
         {
             float opened = Time.realtimeSinceStartup;
             VisualElement overlay = Box("overlay");
             overlay.name = "dialog";
-            overlay.Add(Box("panel dialog",
-                Text(title, "heading"),
-                Text(body, "body gap"),
-                Box("dialog-buttons",
-                    Button(yes, yesClass, () => Answer(onYes)),
-                    Button(no, noClass + " dialog-no", () => Answer(onNo)))));
+            VisualElement buttons = Box("dialog-buttons", Button(yes, yesClass, () => Answer(onYes)));
+            if (no != null) buttons.Add(Button(no, noClass + " dialog-no", () => Answer(onNo)));
+            VisualElement panel = Box("panel dialog", Text(title, "heading"), Text(body, "body gap"));
+            if (extra != null) panel.Add(extra);
+            panel.Add(buttons);
+            overlay.Add(panel);
             app.AddOverlay(overlay);
             void Answer(Action then)
             {

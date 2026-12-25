@@ -10,6 +10,7 @@ using Bhabhi.Core.Logging;
 using Bhabhi.Core.Profile;
 using Bhabhi.Core.Randomness;
 using Bhabhi.Core.Session;
+using Bhabhi.Core.Updates;
 using Bhabhi.Haptics;
 using Bhabhi.Persistence;
 using Bhabhi.UI.Screens;
@@ -33,6 +34,9 @@ namespace Bhabhi.UI
         private const float KeyboardClosingSeconds = 0.4f;
         private const float TurningSeconds = 1;
 
+        /// <summary>Marks a question that must be answered. Back then leaves the app instead of closing it.</summary>
+        internal const string RequiredDialog = "required";
+
         private static readonly Color32[] AvatarColours =
         {
             new Color32(0xB4, 0x53, 0x09, 255), new Color32(0x7E, 0x22, 0xCE, 255), new Color32(0x0F, 0x76, 0x6E, 255),
@@ -47,6 +51,7 @@ namespace Bhabhi.UI
         private VisualElement _root;
         private VisualElement _safe;
         private AppScreen _screen;
+        private UpdatePrompts _updates;
         private IReadOnlyList<SeatConfig> _seats;
         private int _dealer;
         private bool _firstSeatIsProfile;
@@ -69,6 +74,9 @@ namespace Bhabhi.UI
 
         /// <summary>Closes the app (replaced by automated tests).</summary>
         internal static Action Quit { get; set; } = Application.Quit;
+
+        /// <summary>Where newer versions come from (replaced by automated tests).</summary>
+        internal static Func<IStoreUpdate> Store { get; set; } = () => new PlayStoreUpdate();
 
         /// <summary>Shortens pauses in automated tests.</summary>
         internal static float WaitScale { get; set; } = 1;
@@ -121,12 +129,14 @@ namespace Bhabhi.UI
             ShowHome();
             if (!Data.Settings.SeenIntro) ShowIntro();
             _back.Enable();
+            _updates = new UpdatePrompts(this, Store(), Application.version, firstRun);
         }
 
         private void Update()
         {
             HideWhenDue();
             _screen.Tick(Mathf.Min(Time.unscaledDeltaTime, Time.maximumDeltaTime));
+            _updates.Tick();
             float keyboard = KeyboardHeight();
             if (keyboard > 0) _keyboardSeen = Time.unscaledTime;
             if (_back.WasPerformedThisFrame()) BackPressed();
@@ -157,7 +167,11 @@ namespace Bhabhi.UI
 
         private void OnApplicationPause(bool paused)
         {
-            if (!paused) return;
+            if (!paused)
+            {
+                _updates?.AppReturned();
+                return;
+            }
             _screen?.OnHidden();
             if (Data != null && !SaveMatch()) Save();
         }
@@ -180,7 +194,8 @@ namespace Bhabhi.UI
         public void Back()
         {
             VisualElement top = _root.Query("dialog").Last();
-            if (top != null) top.RemoveFromHierarchy();
+            if (top != null && top.ClassListContains(RequiredDialog)) Quit();
+            else if (top != null) top.RemoveFromHierarchy();
             else _screen.OnBack();
         }
 

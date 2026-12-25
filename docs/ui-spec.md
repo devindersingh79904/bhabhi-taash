@@ -11,6 +11,7 @@ Images are in `artifacts/design/new/`. IDs are screens in Stitch project `105999
 | Game table | `game.png` | `1f4018ccb0b04315afb956934d562e3b` |
 | Game table, landscape | `game-landscape.png` | `d95cbda783b54823953483017740898b` |
 | Game table, 21 cards | `game-table-24.png` | `14c47d178179462598cc99f397441de8` |
+| Update available | `update-dialog.png` | `4c577c6ce3064700873151ed694e2976` |
 | Pause menu | `pause-menu.png` | `9907854df72b471eb3bbdf5e9e30e5af` |
 | Exit question | `exit-confirm.png` | `e1ab8f9942e54c7c9d624d34ebbaf552` |
 | Take from left | `game-take-from-left-modal.png` | `9df372ca3309483eadbd497a33f07812` |
@@ -73,6 +74,14 @@ Every screen works in portrait and landscape and follows the phone's rotation lo
 - Home, first-launch pages and Result: picture or outcome on the left, buttons or places on the right.
 - Setup: options scroll on the left, Start stays on the right. While typing, only the options show above the keyboard.
 - Questions put their two buttons side by side; the pause menu has Continue on its own row and the other four in pairs.
+
+## Updates
+Google Play is asked at launch and each time the app comes back. Questions appear on Home only, never during a match. The release's in-app update priority decides:
+- **0-1:** nothing.
+- **2-3, offer:** Update now / Later. Update now downloads in the background, then Home asks once per launch to restart. Later (or Back) is respected for 7 days, or until a newer version comes out.
+- **4-5, required:** Update now only. Back leaves the app.
+- **Offline, or any Play error:** nothing is shown; the next launch tries again.
+- **What's new:** Google Play does not tell the app the notes of a newer version, and the game has no internet access to fetch them. The notes are therefore shown once after updating (`news1`-`news4` in `Strings.cs`; rewrite them for each release). Google Play shows its own notes in the store.
 
 ## Resume
 - The match is saved after the deal and after every move, so closing the app in any way loses nothing.

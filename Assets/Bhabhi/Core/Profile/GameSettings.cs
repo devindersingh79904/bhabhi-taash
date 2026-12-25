@@ -21,6 +21,14 @@ namespace Bhabhi.Core.Profile
         public bool FourColorDeck { get; set; }
         public bool ReduceMotion { get; set; }
         public bool SeenIntro { get; set; }
+
+        /// <summary>App version whose news were shown; empty in saves from before this was kept.</summary>
+        public string SeenVersion { get; set; } = string.Empty;
+
+        /// <summary>Version code the player answered Later to, and the day (since 1970) they did.</summary>
+        public int PostponedVersion { get; set; }
+        public int PostponedDay { get; set; }
+
         public bool FastBots { get; set; }
         public bool Trick1Protected { get; set; } = true;
         public bool StrictAceLead { get; set; } = true;

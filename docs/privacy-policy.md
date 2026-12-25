@@ -21,6 +21,8 @@ The game uses this information only to run on your device. It is not sent to us,
 - It uses one device permission, vibration, which you can turn off in Settings.
 - It shares no data with other companies.
 
+To offer you a newer version, the game asks the Google Play app on your phone whether there is one. Google Play does that check itself, under Google's privacy policy; the game still has no internet access.
+
 ## Android backup
 
 If backup is turned on in your Android settings, Android may save a copy of the game's data to your own Google account and restore it when you reinstall the game. Google provides this service under its own privacy policy. We do not receive that copy. You can turn backup off in your Android settings.

@@ -54,6 +54,10 @@
 .dialog > .heading, .dialog > .body { -unity-text-align: middle-center; }
 .dialog-buttons { flex-shrink: 0; }
 .dialog-no { margin-top: 12px; }
+.news { margin-bottom: 12px; padding: 0 8px; flex-shrink: 0; }
+.news-line { flex-direction: row; align-items: center; min-height: 28px; }
+.news-dot { width: 6px; height: 6px; border-radius: 3px; margin-right: 10px; background-color: #F5C443; flex-shrink: 0; }
+.news-text { flex-shrink: 1; white-space: normal; }
 .overlay.shield { background-color: var(--page); padding: 24px; }
 .overlay.sheet > * { width: 100%; max-width: 528px; }
 .mine { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

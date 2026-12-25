@@ -9,6 +9,7 @@ using Bhabhi.Core.Engine;
 using Bhabhi.Core.Profile;
 using Bhabhi.Core.Randomness;
 using Bhabhi.Core.Session;
+using Bhabhi.Core.Updates;
 using Bhabhi.UI;
 using Bhabhi.UI.Screens;
 using NUnit.Framework;
@@ -37,6 +38,8 @@ namespace Bhabhi.PlayTests
             App.WaitScale = 1;
             Ui.QuestionGuardSeconds = Ui.DefaultQuestionGuardSeconds;
             App.KeyboardHeight = OnScreenKeyboard.Height;
+            App.Quit = Application.Quit;
+            App.Store = () => new PlayStoreUpdate();
             _pixelScale = 2;
             if (_target != null) Object.DestroyImmediate(_target);
             foreach (string suffix in new[] { "", ".bak", ".bad", ".tmp" }) File.Delete(_save + suffix);
@@ -56,6 +59,120 @@ namespace Bhabhi.PlayTests
             _app.Data.Settings.Sound = false;
             _app.ApplySettings();
             yield return Frames(3);
+        }
+
+        /// <summary>Google Play as the app sees it, with the answer chosen by the test.</summary>
+        private sealed class FakeStore : IStoreUpdate
+        {
+            public StoreState State { get; set; }
+            public int Priority { get; set; }
+            public int Version { get; set; } = 120;
+            public string Calls { get; private set; } = string.Empty;
+            public void Check() => Calls += "check ";
+            public void Start(bool required) { Calls += required ? "required " : "offered "; State = StoreState.Downloading; }
+            public void Install() => Calls += "install ";
+        }
+
+        private IEnumerator LaunchWith(FakeStore store, int width = 390)
+        {
+            App.Store = () => store;
+            yield return Launch(width, HeightFor(width), 0.02f);
+            yield return LookAgain();
+            Assert.That(_app.Root.Q("dialog"), Is.Null, "the first-launch pages come first");
+            _app.ShowHome();
+        }
+
+        private IEnumerator UpdateQuestion(string title)
+        {
+            yield return Until(() => _app.Root.Q("dialog") != null);
+            Assert.That(_app.Root.Q("dialog").Q<Label>().text, Is.EqualTo(Strings.Get(title)));
+        }
+
+        private static IEnumerator LookAgain() { yield return new WaitForSecondsRealtime(0.7f); }
+
+        [UnityTest]
+        public IEnumerator AnOfferedUpdateCanBePostponedAndIsNotRepeated([Values(360, 720)] int width)
+        {
+            var store = new FakeStore { State = StoreState.Available, Priority = 2 };
+            yield return LaunchWith(store, width);
+            yield return UpdateQuestion("updateTitle");
+            yield return Capture($"update-offer-{width}");
+            Click(Strings.Get("later"));
+            yield return LookAgain();
+            Assert.That(_app.Root.Q("dialog"), Is.Null);
+            Assert.That((_app.Data.Settings.PostponedVersion, store.Calls), Is.EqualTo((120, "check ")));
+
+            store.Version = 130;
+            yield return UpdateQuestion("updateTitle");
+            _app.Back();
+            yield return LookAgain();
+            Assert.That(_app.Root.Q("dialog"), Is.Null, "Back means Later");
+            Assert.That(_app.Data.Settings.PostponedVersion, Is.EqualTo(130));
+        }
+
+        [UnityTest]
+        public IEnumerator AnAcceptedUpdateDownloadsThenAsksToRestartOnce()
+        {
+            var store = new FakeStore { State = StoreState.Available, Priority = 3 };
+            yield return LaunchWith(store);
+            yield return UpdateQuestion("updateTitle");
+            Click(Strings.Get("updateNow"));
+            yield return LookAgain();
+            Assert.That((_app.Root.Q("dialog"), store.Calls), Is.EqualTo(((VisualElement)null, "check offered ")));
+            Assert.That(_app.Data.Settings.PostponedVersion, Is.Zero, "yes is not Later");
+
+            yield return StartGame("HBBB", 3);
+            store.State = StoreState.Ready;
+            yield return LookAgain();
+            Assert.That(_app.Root.Q("dialog"), Is.Null, "a match is never interrupted");
+            _app.ShowHome();
+            yield return UpdateQuestion("updateReady");
+            yield return Capture("update-ready");
+            Click(Strings.Get("later"));
+            yield return LookAgain();
+            Assert.That(_app.Root.Q("dialog"), Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator ARequiredUpdateCannotBeAvoided([Values(360, 720)] int width)
+        {
+            bool quit = false;
+            App.Quit = () => quit = true;
+            var store = new FakeStore { State = StoreState.Available, Priority = 5 };
+            yield return LaunchWith(store, width);
+            yield return UpdateQuestion("updateNeeded");
+            yield return Capture($"update-required-{width}");
+            Assert.That(_app.Root.Q("dialog").Query<Button>().ToList().Select(b => b.text), Is.EqualTo(new[] { Strings.Get("updateNow") }));
+            _app.Back();
+            Assert.That((quit, _app.Root.Q("dialog") != null), Is.EqualTo((true, true)), "Back leaves the app, not the question");
+            Click(Strings.Get("updateNow"));
+            Assert.That(store.Calls, Is.EqualTo("check required "));
+            store.State = StoreState.Interrupted;
+            yield return UpdateQuestion("updateNeeded");
+        }
+
+        [UnityTest]
+        public IEnumerator WithoutAnUpdateNothingIsAsked([Values(StoreState.None, StoreState.Available)] StoreState state)
+        {
+            yield return LaunchWith(new FakeStore { State = state, Priority = 1 });
+            yield return LookAgain();
+            Assert.That(_app.Root.Q("dialog"), Is.Null);
+            Assert.That(_app.Data.Settings.SeenVersion, Is.EqualTo(Application.version), "a new player has no news to read");
+        }
+
+        [UnityTest]
+        public IEnumerator NewsShowsOnceAfterAnUpdate([Values(Language.Hinglish, Language.English, Language.Hindi)] Language language)
+        {
+            yield return Launch(360, 640);
+            _app.Data.Settings.Language = language;
+            _app.ApplySettings();
+            _app.Data.Settings.SeenVersion = string.Empty;
+            _app.ShowHome();
+            yield return UpdateQuestion("whatsNew");
+            yield return Capture("whats-new-" + language);
+            Click(Strings.Get("gotIt"));
+            yield return LookAgain();
+            Assert.That((_app.Root.Q("dialog"), _app.Data.Settings.SeenVersion), Is.EqualTo(((VisualElement)null, Application.version)));
         }
 
         private static IEnumerator Frames(int count)

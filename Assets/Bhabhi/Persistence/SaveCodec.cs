@@ -50,6 +50,9 @@ namespace Bhabhi.Persistence
             Add("fourColor", s.FourColorDeck);
             Add("reduceMotion", s.ReduceMotion);
             Add("seenIntro", s.SeenIntro);
+            Add("seenVersion", s.SeenVersion);
+            Add("postponedVersion", s.PostponedVersion);
+            Add("postponedDay", s.PostponedDay);
             Add("fastBots", s.FastBots);
             Add("trick1Protected", s.Trick1Protected);
             Add("strictAce", s.StrictAceLead);
@@ -103,6 +106,9 @@ namespace Bhabhi.Persistence
             s.FourColorDeck = v.Bool("fourColor", s.FourColorDeck);
             s.ReduceMotion = v.Bool("reduceMotion", s.ReduceMotion);
             s.SeenIntro = v.Bool("seenIntro", s.SeenIntro);
+            s.SeenVersion = v.Text("seenVersion", s.SeenVersion);
+            s.PostponedVersion = v.Count("postponedVersion");
+            s.PostponedDay = v.Count("postponedDay");
             s.FastBots = v.Bool("fastBots", s.FastBots);
             s.Trick1Protected = v.Bool("trick1Protected", s.Trick1Protected);
             s.StrictAceLead = v.Bool("strictAce", s.StrictAceLead);
