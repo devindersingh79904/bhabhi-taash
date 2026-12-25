@@ -10,6 +10,7 @@ Images are in `artifacts/design/new/`. IDs are screens in Stitch project `105999
 | Family setup | `family-setup.png` | `5e484f3a65214254992068357acc6d94` |
 | Game table | `game.png` | `1f4018ccb0b04315afb956934d562e3b` |
 | Pause menu | `pause-menu.png` | `9907854df72b471eb3bbdf5e9e30e5af` |
+| Exit question | `exit-confirm.png` | `e1ab8f9942e54c7c9d624d34ebbaf552` |
 | Take from left | `game-take-from-left-modal.png` | `9df372ca3309483eadbd497a33f07812` |
 | Game table, five players | `game-5-players.png` | `96b9d7d7961f4e2a94e94665dbf0e4bb` |
 | Game table, six players | `game-6-players.png` | `d70fc8fbc5e94e7ab72e82afecd7a840` |
@@ -43,7 +44,10 @@ Title, profile card (name, winning percentage, points), Play Solo, Family / Frie
 - Menu stops the match at once: bots, animations and the match clock. Buttons, top to bottom: Continue (gold), Rules, Settings, Restart, Home.
 - Continue resumes the exact state, including a card that was selected and an animation that was half done.
 - Rules and Settings open as full pages over the menu. Back returns to the menu, still paused.
-- Restart and Home ask first and count as conceded. Cancel returns to the menu. Once the solo player is safe the question says nothing is lost, and the win counts.
+- Home asks "Exit this game?": **Continue game** (gold) goes straight back to the cards, **Exit** (red) concedes once and goes Home. Back cancels and returns to the menu.
+- Restart asks "Restart the game?" and counts as conceded. Cancel returns to the menu.
+- A question ignores taps for its first 0.3 s, so a double tap cannot answer it unread. Only one question can be open.
+- Once the solo player is safe the question says nothing is lost, and the win counts.
 - Closing the app is not leaving: the match stays saved (see Resume).
 
 ## Sound

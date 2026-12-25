@@ -586,8 +586,8 @@ namespace Bhabhi.UI.Screens
                 Ui.Button(T("continue"), "btn-primary", ClosePauseMenu),
                 Ui.Button(T("rules"), "btn-secondary", ShowRules),
                 Ui.Button(T("settings"), "btn-secondary", ShowSettings),
-                Ui.Button(T("restart"), "btn-secondary", () => ConfirmLeave(App.Restart)),
-                Ui.Button(T("home"), "btn-secondary", () => ConfirmLeave(App.ShowHome))));
+                Ui.Button(T("restart"), "btn-secondary", AskRestart),
+                Ui.Button(T("home"), "btn-secondary", AskExit)));
             _pauseMenu.name = "pause";
             _screen.Add(_pauseMenu);
         }
@@ -636,18 +636,28 @@ namespace Bhabhi.UI.Screens
             if (_shield != null) FillShield();
         }
 
-        /// <summary>Restart and Home both give the match up, so both ask first.</summary>
-        private void ConfirmLeave(Action next)
+        private string LeaveCost => T(_session.IsPassAndPlay || _session.Engine.IsActive(0) ? "leaveBody" : "leaveSafe");
+
+        private void AskRestart()
         {
-            bool costs = _session.IsPassAndPlay || _session.Engine.IsActive(0);
-            Ui.Dialog(App.Root, T("leaveTitle"), T(costs ? "leaveBody" : "leaveSafe"), T("leaveYes"), "btn-danger", () =>
-            {
-                if (_finished) return;
-                _finished = true;
-                _session.Leave();
-                App.RecordResult(_session);
-                next();
-            }, T("cancel"));
+            if (App.Root.Q("dialog") != null) return;
+            Ui.Dialog(App.Root, T("restartTitle"), LeaveCost, T("restart"), "btn-danger", () => LeaveMatch(App.Restart), T("cancel"));
+        }
+
+        /// <summary>Continue game returns straight to the cards. The back button cancels, which leaves the pause menu open.</summary>
+        private void AskExit()
+        {
+            if (App.Root.Q("dialog") != null) return;
+            Ui.Dialog(App.Root, T("exitTitle"), LeaveCost, T("continueGame"), "btn-primary", ClosePauseMenu, T("exit"), () => LeaveMatch(App.ShowHome), "btn-danger");
+        }
+
+        private void LeaveMatch(Action next)
+        {
+            if (_finished) return;
+            _finished = true;
+            _session.Leave();
+            App.RecordResult(_session);
+            next();
         }
 
         private sealed class SeatView : VisualElement

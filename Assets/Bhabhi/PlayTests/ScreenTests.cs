@@ -35,6 +35,7 @@ namespace Bhabhi.PlayTests
             App.CaptureTarget = null;
             App.SavePathOverride = null;
             App.WaitScale = 1;
+            Ui.QuestionGuardSeconds = Ui.DefaultQuestionGuardSeconds;
             App.KeyboardHeight = OnScreenKeyboard.Height;
             _pixelScale = 2;
             if (_target != null) Object.DestroyImmediate(_target);
@@ -48,6 +49,7 @@ namespace Bhabhi.PlayTests
             App.SavePathOverride = _save;
             App.CaptureTarget = _target;
             App.WaitScale = waitScale;
+            Ui.QuestionGuardSeconds = 0;
             _app = new GameObject("App").AddComponent<App>();
             _app.SetScale(App.ScaleFor(width * _pixelScale, height * _pixelScale, 160 * _pixelScale));
             _app.Data.Settings.SeenIntro = true;
@@ -223,15 +225,48 @@ namespace Bhabhi.PlayTests
             Click(Strings.Get("menu"));
             Click(Strings.Get(leave));
             yield return Capture("leave-" + leave);
-            Click(Strings.Get("cancel"));
+            _app.Back();
             Assert.That((_app.Root.Q("dialog"), _app.Root.Q("pause") != null), Is.EqualTo(((VisualElement)null, true)), "cancel returns to the menu");
             Assert.That((Session, Cards(session), score.GamesPlayed), Is.EqualTo((session, before, 0)));
 
             Click(Strings.Get(leave));
-            Click(Strings.Get("leaveYes"));
-            Assert.That((score.GamesPlayed, score.Conceded), Is.EqualTo((1, 1)));
+            Button confirm = _app.Root.Q("dialog").Query<Button>(className: "btn-danger").First();
+            Press(confirm);
+            Press(confirm);
+            Assert.That((score.GamesPlayed, score.Conceded), Is.EqualTo((1, 1)), "a double tap counts once");
             if (leave == "home") Assert.That((_app.CurrentScreen is HomeScreen, _app.Data.Match), Is.EqualTo((true, (SavedMatch)null)));
             else Assert.That(Session, Is.Not.SameAs(session));
+        }
+
+        [UnityTest]
+        public IEnumerator ContinueGameInTheExitQuestionGoesStraightBackToTheCards()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", 3);
+            GameSession session = Session;
+            string before = Cards(session);
+            Click(Strings.Get("menu"));
+            Click(Strings.Get("home"));
+            Click(Strings.Get("home"));
+            Assert.That(_app.Root.Query("dialog").ToList().Count, Is.EqualTo(1), "only one question");
+            Click(Strings.Get("continueGame"));
+            Assert.That((_app.Root.Q("dialog"), _app.Root.Q("pause")), Is.EqualTo(((VisualElement)null, (VisualElement)null)));
+            Assert.That((Session, Cards(session), _app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed), Is.EqualTo((session, before, 0)));
+        }
+
+        [UnityTest]
+        public IEnumerator AFastSecondTapCannotAnswerAQuestion()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", 3);
+            Ui.QuestionGuardSeconds = Ui.DefaultQuestionGuardSeconds;
+            Click(Strings.Get("menu"));
+            Click(Strings.Get("home"));
+            Click(Strings.Get("exit"));
+            Assert.That(_app.Root.Q("dialog"), Is.Not.Null, "too fast to have been read");
+            yield return new WaitForSecondsRealtime(0.4f);
+            Click(Strings.Get("exit"));
+            Assert.That(_app.CurrentScreen, Is.InstanceOf<HomeScreen>());
         }
 
         [UnityTest]
@@ -562,7 +597,7 @@ namespace Bhabhi.PlayTests
                 yield return Until(() => Session.Engine.WasteCount > 0);
                 _app.Back();
                 Click(Strings.Get("restart"));
-                Click(Strings.Get("leaveYes"));
+                Click(Strings.Get("restart"));
                 Assert.That(Session, Is.Not.SameAs(first));
                 Assert.That(Session.Engine.Settings.DealerSeat, Is.EqualTo(first.Engine.Settings.DealerSeat));
                 Assert.That(Enumerable.Range(0, 4).Select(s => Session.Engine.HandOf(s).Count), Is.All.EqualTo(13));
@@ -932,7 +967,7 @@ namespace Bhabhi.PlayTests
             Assume.That(Session.Engine.IsOver, Is.False);
             _app.Back();
             Click(Strings.Get("home"));
-            Click(Strings.Get("leaveYes"));
+            Click(Strings.Get("exit"));
             Assert.That((_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, _app.Data.Profile.Score(ScoreMode.Offline).Escapes, _app.Data.Profile.Score(ScoreMode.Offline).Conceded), Is.EqualTo((1, 1, 0)));
         }
 

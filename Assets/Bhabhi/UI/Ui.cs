@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Bhabhi.UI
@@ -9,6 +10,10 @@ namespace Bhabhi.UI
     {
         /// <summary>Called for every button press, for click sound and haptics.</summary>
         public static Action Pressed { get; set; }
+
+        /// <summary>A question ignores taps this long after it appears, so a double tap cannot answer it unread.</summary>
+        internal static float QuestionGuardSeconds { get; set; } = DefaultQuestionGuardSeconds;
+        internal const float DefaultQuestionGuardSeconds = 0.3f;
 
         public static T With<T>(this T element, string classes, params VisualElement[] children) where T : VisualElement
         {
@@ -85,16 +90,23 @@ namespace Bhabhi.UI
         }
 
         /// <summary>A modal over <paramref name="host"/>. Returns it so callers can remove it.</summary>
-        public static VisualElement Dialog(VisualElement host, string title, string body, string yes, string yesClass, Action onYes, string no, Action onNo = null)
+        public static VisualElement Dialog(VisualElement host, string title, string body, string yes, string yesClass, Action onYes, string no, Action onNo = null, string noClass = "btn-secondary")
         {
+            float opened = Time.realtimeSinceStartup;
             VisualElement overlay = Box("overlay");
             overlay.name = "dialog";
             overlay.Add(Box("panel dialog",
                 Text(title, "heading"),
                 Text(body, "body gap"),
-                Button(yes, yesClass, () => { overlay.RemoveFromHierarchy(); onYes(); }),
-                Button(no, "btn-secondary dialog-no", () => { overlay.RemoveFromHierarchy(); onNo?.Invoke(); })));
+                Button(yes, yesClass, () => Answer(onYes)),
+                Button(no, noClass + " dialog-no", () => Answer(onNo))));
             host.Add(overlay);
+            void Answer(Action then)
+            {
+                if (overlay.parent == null || Time.realtimeSinceStartup - opened < QuestionGuardSeconds) return;
+                overlay.RemoveFromHierarchy();
+                then?.Invoke();
+            }
             return overlay;
         }
     }
