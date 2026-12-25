@@ -310,6 +310,7 @@ namespace Bhabhi.PlayTests
             float end = Time.realtimeSinceStartup + 60;
             while (_app.CurrentScreen is GameScreen)
             {
+                KeepWatching();
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(end), "match did not finish");
                 if (Session.Phase == SessionPhase.HumanTurn)
                 {
@@ -701,6 +702,7 @@ namespace Bhabhi.PlayTests
             float end = Time.realtimeSinceStartup + 60;
             while (_app.CurrentScreen is GameScreen)
             {
+                KeepWatching();
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(end));
                 if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
                 yield return null;
@@ -720,6 +722,7 @@ namespace Bhabhi.PlayTests
             float end = Time.realtimeSinceStartup + 60;
             while (!Session.Engine.IsOver)
             {
+                KeepWatching();
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(end));
                 if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
                 if (!Session.Engine.IsOver) yield return null;
@@ -839,6 +842,7 @@ namespace Bhabhi.PlayTests
             float end = Time.realtimeSinceStartup + 40;
             while (_app.Root.Q(className: "banner-thulla") == null)
             {
+                KeepWatching();
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(end), "no thulla happened");
                 if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
                 yield return null;
@@ -870,6 +874,7 @@ namespace Bhabhi.PlayTests
             float end = Time.realtimeSinceStartup + 60;
             while (_app.CurrentScreen is GameScreen)
             {
+                KeepWatching();
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(end));
                 if (!thulla && _app.Root.Q(className: "banner-thulla") != null)
                 {
@@ -953,10 +958,12 @@ namespace Bhabhi.PlayTests
         public IEnumerator SoloSeatAndTurnTextsReadNaturally()
         {
             yield return Launch(waitScale: 0.02f);
+            _app.Data.Settings.ReduceMotion = true;
             yield return StartGame("HBBB", 1);
             bool Shows(string text) => _app.Root.Query<Label>().ToList().Any(l => l.text == text);
             yield return Until(() =>
             {
+                KeepWatching();
                 if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
                 Assert.That(Shows(Strings.Get("cards", 1)), Is.False);
                 Assert.That(Shows(Strings.Get("turnOf", Session.Seats[0].Name)), Is.False, "solo says your turn, even while cards still move");
@@ -1307,6 +1314,228 @@ namespace Bhabhi.PlayTests
             Click(Strings.Get("home"));
             Click(Strings.Get("exit"));
             Assert.That((_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, _app.Data.Profile.Score(ScoreMode.Offline).Escapes, _app.Data.Profile.Score(ScoreMode.Offline).Conceded), Is.EqualTo((1, 1, 0)));
+        }
+
+        [UnityTest]
+        public IEnumerator ACardIsPlayedByDraggingItToTheTable([Values(390, 844)] int width)
+        {
+            yield return Launch(width, HeightFor(width), 0.02f);
+            yield return StartGame("HBBB", FirstSeedWhereHumanLeads(4));
+            yield return Until(() => Hand().Count == 13);
+            yield return new WaitForSecondsRealtime(0.3f);
+            VisualElement ace = Hand()[0], illegal = Hand()[12];
+            VisualElement table = _app.Root.Q(className: "table");
+            Vector2 home = ace.worldBound.center;
+
+            DragBy(ace, new Vector2(2, -30), new Vector2(3, -40));
+            Assert.That(Held(), Has.Count.EqualTo(1));
+            Lift(ace, home + new Vector2(3, -40));
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.That((Held().Count, ace.ClassListContains("hand-card-held"), Session.Engine.HandOf(0).Count), Is.EqualTo((0, false, 13)), "let go too early: back in the hand");
+
+            DragTo(illegal, table.worldBound.center);
+            Assert.That(_app.Root.Q(className: "drag-card-ready"), Is.Null, "no gold edge for a card that is not allowed");
+            Lift(illegal, table.worldBound.center);
+            Assert.That(_app.Root.Q<Label>(className: "hint").text, Is.EqualTo(Strings.Get("leadAce")));
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.That((Held().Count, Session.Engine.HandOf(0).Count), Is.EqualTo((0, 13)));
+
+            DragTo(ace, table.worldBound.center);
+            yield return Capture($"drag-{width}");
+            Assert.That(_app.Root.Q(className: "drag-card-ready"), Is.Not.Null);
+            _app.Back();
+            Lift(ace, table.worldBound.center);
+            Assert.That(Session.Engine.HandOf(0).Count, Is.EqualTo(13), "nothing is played behind the pause menu");
+            Click(Strings.Get("continue"));
+            yield return Frames(3);
+            Assert.That(Held(), Is.Empty);
+
+            ace = Hand()[0];
+            DragTo(ace, table.worldBound.center);
+            Lift(ace, table.worldBound.center);
+            Lift(ace, table.worldBound.center);
+            Tap(ace);
+            Assert.That((Session.Engine.HandOf(0).Count, Session.Engine.Trick.Count), Is.EqualTo((12, 1)), "played exactly once");
+            VisualElement next = Hand()[3];
+            DragTo(next, table.worldBound.center);
+            Assert.That(Held().Count, Is.LessThanOrEqualTo(1), "only the card just played may be in the air");
+            yield return Until(() => Session.Engine.Trick.Count > 1);
+            Assert.That(Held(), Is.Empty);
+            Assert.That(Hand().Count, Is.EqualTo(12));
+        }
+
+        [UnityTest]
+        public IEnumerator SlidingAlongTheHandRaisesEachCardAndPullingUpTakesIt()
+        {
+            yield return Launch(waitScale: 0.02f);
+            _app.Data.Settings.StrictAceLead = false;
+            yield return StartGame("HBBB", FirstSeedWhereHumanLeads(4));
+            yield return Until(() => Hand().Count == 13);
+            yield return new WaitForSecondsRealtime(0.3f);
+            var cards = Hand().Cast<CardView>().ToList();
+            string Raised() => _app.Root.Q<CardView>(className: "hand-card-on")?.Card.ToDisplayString();
+            Vector2 Step(int i) => new Vector2(cards[i].worldBound.xMin + 6, cards[0].worldBound.center.y) - cards[0].worldBound.center;
+            foreach (int i in new[] { 2, 4, 3 })
+            {
+                DragBy(cards[0], Step(i) / 2, Step(i));
+                Assert.That(Raised(), Is.EqualTo(cards[i].Card.ToDisplayString()));
+                Lift(cards[0], cards[0].worldBound.center + Step(i));
+                Tap(cards[0]);
+                Assert.That((Raised(), Session.Engine.HandOf(0).Count), Is.EqualTo((cards[i].Card.ToDisplayString(), 13)), "sliding only chooses");
+            }
+            Card chosen = cards[2].Card;
+            Vector2 up = Step(2) + new Vector2(0, -90);
+            DragBy(cards[0], Step(2) / 2, Step(2), Step(2) + new Vector2(0, -20), up);
+            Assert.That(Held().Cast<CardView>().Select(c => c.Card), Is.EqualTo(new[] { chosen }));
+            Lift(cards[0], cards[0].worldBound.center + up);
+            Assert.That(Session.Engine.HandOf(0), Has.None.EqualTo(chosen));
+        }
+
+        [UnityTest]
+        public IEnumerator HidingASharedPhoneDropsTheHeldCard()
+        {
+            yield return Launch(waitScale: 0.02f);
+            _app.StartRound(new SeededRandomSource(5), Seats("HHBB"));
+            yield return Until(() =>
+            {
+                if (Session.Phase == SessionPhase.PrivacyShield) Session.ConfirmShield();
+                return Session.Phase == SessionPhase.HumanTurn && Hand().Count > 0 && !((GameScreen)_app.CurrentScreen).IsDealing;
+            });
+            yield return Frames(3);
+            DragTo(Hand()[0], _app.Root.Q(className: "table").worldBound.center);
+            Assert.That(Held(), Has.Count.EqualTo(1));
+            _app.CurrentScreen.OnHidden();
+            Assert.That((Held().Count, Hand().Count), Is.EqualTo((0, 0)));
+        }
+
+        [UnityTest]
+        public IEnumerator OneTapPlaysAtOnceWhenSwitchedOn()
+        {
+            yield return Launch(waitScale: 0.02f);
+            _app.Data.Settings.OneTapPlay = true;
+            yield return StartGame("HBBB", FirstSeedWhereHumanLeads(4));
+            yield return Until(() => Hand().Count == 13);
+            Tap(Hand()[12]);
+            Assert.That(Session.Engine.HandOf(0).Count, Is.EqualTo(13), "not allowed");
+            Tap(Hand()[0]);
+            Assert.That(Session.Engine.HandOf(0).Count, Is.EqualTo(12));
+        }
+
+        [UnityTest]
+        public IEnumerator TheHintSelectsAnAllowedCardAndPlaysNothing()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", 3);
+            yield return Until(() => Hand().Count == 13);
+            Click(Strings.Get("hint"));
+            CardView on = _app.Root.Q<CardView>(className: "hand-card-on");
+            Assert.That(on, Is.Not.Null);
+            Assert.That((Session.Engine.ValidatePlay(0, on.Card), Session.Engine.HandOf(0).Count), Is.EqualTo((MoveError.None, 13)));
+            Assert.That(_app.Root.Q<Label>(className: "hint").text, Is.EqualTo(Strings.Get("hintShown")));
+            yield return Capture("hint");
+            Click(Strings.Get("play"));
+            Assert.That(Session.Engine.HandOf(0), Has.None.EqualTo(on.Card));
+        }
+
+        [UnityTest]
+        public IEnumerator TheOnlyCardIsPlayedForThePlayerWhenSwitchedOn([Values] bool on)
+        {
+            yield return Launch(waitScale: 0.02f);
+            _app.Data.Settings.AutoPlay = on;
+            _app.Data.Settings.TakeFromLeft = false;
+            yield return StartGame("HBBB", FirstSeedWhereHumanLeads(4));
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.That(Session.Engine.HandOf(0).Count < 13, Is.EqualTo(on), "the ace of spades is the only card that may open");
+        }
+
+        [UnityTest]
+        public IEnumerator ASafePlayerMayEndTheGameAtOnceOrKeepWatching([Values(390, 844)] int width)
+        {
+            yield return Launch(width, HeightFor(width), 0.02f);
+            yield return StartGame("HBBBBB", SeedWithTheQuickestEscape());
+            float end = Time.realtimeSinceStartup + 40;
+            while (_app.Root.Q("dialog") == null)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(end));
+                Assert.That(_app.Root.Q<Button>(className: "end").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                if (Session.Phase == SessionPhase.HumanTurn) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+                yield return null;
+            }
+            Assert.That((Session.Engine.IsActive(0), Session.Engine.IsOver), Is.EqualTo((false, false)));
+            yield return Capture($"end-offer-{width}");
+            string before = Cards(Session);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.That(Cards(Session), Is.EqualTo(before), "the bots wait for the answer");
+            Click(Strings.Get("keepWatching"));
+            App.WaitScale = 1;
+            yield return Frames(3);
+            Button button = _app.Root.Q<Button>(className: "end");
+            Assert.That((button.resolvedStyle.display, _app.Root.Q<Button>(className: "play").resolvedStyle.display), Is.EqualTo((DisplayStyle.Flex, DisplayStyle.None)));
+            yield return Capture($"watching-{width}");
+            yield return Until(() => Session.Phase == SessionPhase.BotTurn);
+            Assert.That(_app.Root.Q("dialog"), Is.Null, "asked once");
+            Press(button);
+            Press(button);
+            Assert.That(_app.CurrentScreen, Is.InstanceOf<ResultScreen>());
+            ScoreCard score = _app.Data.Profile.Score(ScoreMode.Offline);
+            Assert.That((score.GamesPlayed, score.Escapes, score.Conceded, _app.Data.Match), Is.EqualTo((1, 1, 0, (SavedMatch)null)));
+        }
+
+        [UnityTest]
+        public IEnumerator EveryBubbleFitsAndCoversNothing([Values(Language.Hinglish, Language.English, Language.Hindi)] Language language, [Values(360, 720)] int width)
+        {
+            yield return Launch(width, HeightFor(width), 0.02f);
+            _app.Data.Settings.Language = language;
+            _app.ApplySettings();
+            yield return StartGame("HBBBBB", 3);
+            var seats = _app.Root.Query<GameScreen.SeatView>().ToList();
+            foreach (Reaction reaction in new[] { Reaction.Happy, Reaction.Sad, Reaction.Phew, Reaction.Shocked })
+            {
+                foreach (GameScreen.SeatView seat in seats) seat.React(reaction);
+                yield return Capture($"bubbles-{language}-{reaction}-{width}");
+                foreach (VisualElement bubble in _app.Root.Query(className: "bubble-text").ToList().Where(b => b.worldBound.width > 0))
+                {
+                    Assert.That(bubble.worldBound.xMin >= 0 && bubble.worldBound.xMax <= width && bubble.worldBound.yMin >= 0, Is.True, $"{bubble.worldBound}");
+                    foreach (string keep in new[] { "trick-card", "seat-name", "seat-info" })
+                        foreach (VisualElement other in _app.Root.Query(className: keep).ToList().Where(o => o.worldBound.width > 0))
+                            Assert.That(bubble.worldBound.Overlaps(other.worldBound), Is.False, $"a bubble covers {keep}");
+                }
+            }
+        }
+
+        [Test]
+        public void FramesDivideTheDisplayRateEvenly() =>
+            Assert.That(new[] { 30, 59.94, 60, 90, 120, 144 }.Select(App.FrameRate), Is.EqualTo(new[] { 60, 60, 60, 90, 60, 72 }));
+
+        private List<VisualElement> Held() => _app.Root.Query(className: "drag-card").ToList();
+
+        private static void DragTo(VisualElement card, Vector2 target) => DragBy(card, (target - card.worldBound.center) / 2, target - card.worldBound.center);
+
+        private static void DragBy(VisualElement card, params Vector2[] moves)
+        {
+            Vector2 start = card.worldBound.center;
+            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = start })) SendTo(card, down);
+            foreach (Vector2 move in moves)
+                using (var moved = PointerMoveEvent.GetPooled(new Event { type = EventType.MouseDrag, mousePosition = start + move })) SendTo(card, moved);
+        }
+
+        private static void Lift(VisualElement card, Vector2 at)
+        {
+            using var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = at });
+            SendTo(card, up);
+        }
+
+        private static void SendTo(VisualElement target, EventBase e)
+        {
+            e.target = target;
+            target.SendEvent(e);
+        }
+
+        /// <summary>Answers the question that appears once only bots are left.</summary>
+        private void KeepWatching()
+        {
+            Button button = _app.Root.Q("dialog")?.Query<Button>().Where(b => b.text == Strings.Get("keepWatching")).First();
+            if (button != null) Press(button);
         }
 
         [UnityTest]

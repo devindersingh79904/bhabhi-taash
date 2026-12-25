@@ -35,7 +35,7 @@ namespace Bhabhi.UI.Screens
                     cards),
                 Ui.Box("split-side",
                     Ui.Box("panel row",
-                        Avatar(App.PlayerName, p.Avatar),
+                        Avatar(p.Avatar),
                         Ui.Box("profile-text", Ui.Text(App.PlayerName, "heading"), Ui.Text(T("winRate", ScoreScreen.WinPercent(score)), "caption")),
                         Ui.Text(T("points", score.Points), "heading gold")),
                     Ui.Box("stack",
@@ -264,7 +264,7 @@ namespace Bhabhi.UI.Screens
             int points = _result.PointsFor(seat);
             string badge = lost ? (conceded ? T("concededCount") : label) : rank > 0 ? T("safe", rank) : string.Empty;
             VisualElement row = Ui.Box("result-row",
-                Avatar(_seats[seat].Name, seat == 0 ? App.Data.Profile.Avatar : seat),
+                SeatAvatar(_seats, seat),
                 Ui.Text(_seats[seat].Name, "body grow"),
                 Ui.Text(badge, "caption"),
                 Ui.Text(T("points", points > 0 ? "+" + points : points.ToString()), "label gold").Indent());
@@ -327,6 +327,7 @@ namespace Bhabhi.UI.Screens
                     app.Save();
                 });
                 swatch.style.backgroundColor = App.AvatarColour(i);
+                swatch.Add(new Portrait(i));
                 swatch.EnableInClassList("swatch-on", p.Avatar == i);
                 swatches.Add(swatch);
             }
@@ -435,6 +436,8 @@ namespace Bhabhi.UI.Screens
                 Ui.Box("panel",
                     Toggle("sound", s.Sound, v => s.Sound = v),
                     Toggle("vibration", s.Vibration, v => s.Vibration = v),
+                    Toggle("oneTap", s.OneTapPlay, v => s.OneTapPlay = v),
+                    Toggle("autoPlay", s.AutoPlay, v => s.AutoPlay = v),
                     Toggle("showLegal", s.ShowLegalCards, v => s.ShowLegalCards = v),
                     Toggle("reduceMotion", s.ReduceMotion, v => s.ReduceMotion = v),
                     Toggle("fourColour", s.FourColorDeck, v => s.FourColorDeck = v)),

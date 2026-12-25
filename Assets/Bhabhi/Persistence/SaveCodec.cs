@@ -54,6 +54,8 @@ namespace Bhabhi.Persistence
             Add("postponedVersion", s.PostponedVersion);
             Add("postponedDay", s.PostponedDay);
             Add("fastBots", s.FastBots);
+            Add("oneTapPlay", s.OneTapPlay);
+            Add("autoPlay", s.AutoPlay);
             Add("trick1Protected", s.Trick1Protected);
             Add("strictAce", s.StrictAceLead);
             Add("takeFromLeft", s.TakeFromLeft);
@@ -110,6 +112,8 @@ namespace Bhabhi.Persistence
             s.PostponedVersion = v.Count("postponedVersion");
             s.PostponedDay = v.Count("postponedDay");
             s.FastBots = v.Bool("fastBots", s.FastBots);
+            s.OneTapPlay = v.Bool("oneTapPlay", s.OneTapPlay);
+            s.AutoPlay = v.Bool("autoPlay", s.AutoPlay);
             s.Trick1Protected = v.Bool("trick1Protected", s.Trick1Protected);
             s.StrictAceLead = v.Bool("strictAce", s.StrictAceLead);
             s.TakeFromLeft = v.Bool("takeFromLeft", s.TakeFromLeft);

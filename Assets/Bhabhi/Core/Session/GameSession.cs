@@ -84,6 +84,9 @@ namespace Bhabhi.Core.Session
             }
         }
 
+        /// <summary>Every human is safe and only bots are left, so the rest changes nothing for the players' own result.</summary>
+        public bool OnlyBotsLeft => ActiveHumans == 0 && !Engine.IsOver;
+
         /// <summary>The seat whose cards may be drawn face up, or -1 while every hand must stay hidden.</summary>
         public int VisibleSeat
         {
@@ -117,6 +120,21 @@ namespace Bhabhi.Core.Session
         public MoveError TakeFromLeft() =>
             Phase == SessionPhase.HumanTurn ? Report(Engine.TakeFromLeft(Engine.CurrentSeat)) : MoveError.NotYourTurn;
 
+        /// <summary>
+        /// A good legal card for the player whose turn it is, or null. It comes from the strongest bot, which sees
+        /// only this player's own hand and what everybody saw on the table.
+        /// </summary>
+        public Card? Suggest() =>
+            Phase == SessionPhase.HumanTurn ? new HardBot().Choose(new BotView(Engine, _memory, Engine.CurrentSeat)) : (Card?)null;
+
+        /// <summary>The only move the player has, or null when there is a choice, which includes taking from the left.</summary>
+        public Card? OnlyMove()
+        {
+            if (Phase != SessionPhase.HumanTurn || Engine.ValidateTakeFromLeft(Engine.CurrentSeat) == MoveError.None) return null;
+            IReadOnlyList<Card> legal = Engine.LegalCards(Engine.CurrentSeat);
+            return legal.Count == 1 ? legal[0] : (Card?)null;
+        }
+
         /// <summary>Why long-pressing <paramref name="targetSeat"/> is not allowed now, or None.</summary>
         public MoveError ValidateTakeTarget(int targetSeat)
         {
@@ -126,7 +144,7 @@ namespace Bhabhi.Core.Session
         }
 
         public int BotDelayMs(bool fast) =>
-            BotPacing.DelayMs(Engine.LegalCards(Engine.CurrentSeat).Count, ActiveHumans == 0, _rng, fast ? 2 : 1);
+            BotPacing.DelayMs(Engine.LegalCards(Engine.CurrentSeat).Count, OnlyBotsLeft, _rng, fast ? 2 : 1);
 
         public void PlayBotTurn()
         {

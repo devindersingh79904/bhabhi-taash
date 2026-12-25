@@ -30,6 +30,11 @@ namespace Bhabhi.Core.Profile
         public int PostponedDay { get; set; }
 
         public bool FastBots { get; set; }
+        public bool OneTapPlay { get; set; }
+
+        /// <summary>Plays the only allowed card for the player.</summary>
+        public bool AutoPlay { get; set; }
+
         public bool Trick1Protected { get; set; } = true;
         public bool StrictAceLead { get; set; } = true;
         public bool TakeFromLeft { get; set; } = true;

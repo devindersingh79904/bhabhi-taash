@@ -210,6 +210,46 @@ namespace Bhabhi.Core.Tests
             Assert.That((conceded, safe > 5), Is.EqualTo((40, true)));
         }
 
+        [TestCase("HBBB")]
+        [TestCase("HHBBB")]
+        public void TheHintIsAlwaysAllowedAndChangesNothing(string kinds)
+        {
+            int only = 0, watching = 0;
+            for (long seed = 0; seed < 60; seed++)
+            {
+                using GameSession s = Session(kinds, seed);
+                while (s.Phase != SessionPhase.Over)
+                {
+                    Drain(s);
+                    bool humans = Enumerable.Range(0, kinds.Length).Any(i => kinds[i] == 'H' && s.Engine.IsActive(i));
+                    Assert.That(s.OnlyBotsLeft, Is.EqualTo(!humans && !s.Engine.IsOver));
+                    if (s.OnlyBotsLeft) watching++;
+                    if (s.Phase == SessionPhase.PrivacyShield)
+                    {
+                        Assert.That((s.Suggest(), s.OnlyMove()), Is.EqualTo(((Card?)null, (Card?)null)), "nothing before the phone was handed over");
+                        s.ConfirmShield();
+                    }
+                    if (s.Phase == SessionPhase.HumanTurn)
+                    {
+                        int seat = s.Engine.CurrentSeat;
+                        Card[] before = s.Engine.HandOf(seat).ToArray();
+                        Card hint = s.Suggest().Value;
+                        Assert.That((s.Suggest(), s.Engine.ValidatePlay(seat, hint)), Is.EqualTo(((Card?)hint, MoveError.None)));
+                        Assert.That(s.Engine.HandOf(seat), Is.EqualTo(before));
+                        if (s.OnlyMove() is Card move)
+                        {
+                            only++;
+                            Assert.That(s.Engine.LegalCards(seat), Is.EqualTo(new[] { move }));
+                            Assert.That(s.Engine.ValidateTakeFromLeft(seat), Is.Not.EqualTo(MoveError.None), "taking from the left is a choice too");
+                        }
+                        s.PlayCard(hint);
+                    }
+                    else if (s.Phase == SessionPhase.BotTurn) s.PlayBotTurn();
+                }
+            }
+            Assert.That((only > 20, watching > 20), Is.EqualTo((true, true)));
+        }
+
         private static bool Overlap(LayoutPoint a, LayoutPoint b, float w, float h) => Math.Abs(a.X - b.X) < w && Math.Abs(a.Y - b.Y) < h;
 
         [Test]

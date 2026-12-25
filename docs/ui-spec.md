@@ -9,6 +9,7 @@ Images are in `artifacts/design/new/`. IDs are screens in Stitch project `105999
 | Solo setup | `setup.png` | `78fb61a3715843549835f9bdf10860f9` |
 | Family setup | `family-setup.png` | `5e484f3a65214254992068357acc6d94` |
 | Game table | `game.png` | `1f4018ccb0b04315afb956934d562e3b` |
+| Game table with faces, bubble and Hint | `table-faces.png` | `236fdee7dc384c2182feb256dad096b7` |
 | Game table, landscape | `game-landscape.png` | `d95cbda783b54823953483017740898b` |
 | Game table, 21 cards | `game-table-24.png` | `14c47d178179462598cc99f397441de8` |
 | Update available | `update-dialog.png` | `4c577c6ce3064700873151ed694e2976` |
@@ -37,14 +38,17 @@ Title, profile card (name, winning percentage, points), Play Solo, Family / Frie
 - Seats sit on the oval, clockwise, local player at the bottom. The left neighbour is the next active seat clockwise.
 - The trick fans out around the centre and must not cover a seat or name. The waste pile sits in the top-right corner of the table area, outside the oval.
 - Hand sorted ♠ ♥ ♦ ♣, high to low. `HandLayout` uses as few overlapping rows as keep a 48dp strip for every card, and as many rows as the page has room for. Only a hand too big even for that scrolls sideways, with suit-jump chips above it.
-- Tap selects, a second tap or Play confirms. Input is locked while events animate.
+- Four ways to play a card, all leading to the same move: tap then tap again, tap then Play, drag the card up or onto the table, or, in portrait, slide along the hand (each card under the finger rises) and pull up. Pulling 60dp is enough; the card gets a gold edge when letting go will play it. A card let go too early goes back. A card that is not allowed goes back and the hint line says why. Input is locked while events animate.
+- "Play with one tap" (off by default) plays on the first tap. "Auto-play the only card" (off by default) plays for the player after 0.7 s when there is exactly one move; never when taking from the left is possible.
+- Hint, beside Play, selects the card the hard bot would play from this hand. It never plays it.
+- Once every human is safe the game asks once "You're safe! See the result now?": See result / Keep watching. While watching, End game replaces Hint and Play. Ending lets the bots finish at once by the normal rules; it counts as a safe finish, never as conceded.
 - When the table is too short for a full oval, the local player's own seat is hidden to keep the trick clear of the seats, and the top bar shows their name and card count instead.
 - Hint line above the hand: "Follow ♠", or "Void: any card is a thulla".
 - Before leading, the left neighbour carries a small gold take icon (28dp circle, 48dp target). Tapping it, or holding that seat, opens the take-from-left dialog. Releasing early or dragging off cancels. An ineligible press shows the reason.
 - Play is grey with an outline until a card is selected, then gold.
 - A safe player's avatar and name fade; the gold "SAFE #N" label stays readable.
 - While no card is on the table, its centre shows the last trick, small and dimmed. Tapping it, or the waste count at any time, opens "Last trick": each card with its player and what happened to the cards. A resumed match has none until its next trick ends.
-- Banners: Thulla, SAFE #N. Bots show a reaction icon only.
+- Banners: Thulla, SAFE #N. Bots react with their face and a short bubble ("Ha ha!", "Oh no!", "So many!", "I'm out!"), chosen from public events only.
 
 ## Pause menu
 - Menu stops the match at once: bots, animations and the match clock. Buttons, top to bottom: Continue (gold), Rules, Settings, Restart, Home.
@@ -99,10 +103,11 @@ Outcome banner, everyone in finish order with points (never 0 or less, game-rule
 Name, avatar, then tiles in this order: winning % (one decimal when needed), wins / games, points, current streak (the label says winning or losing), longest winning streak, longest losing streak, times Bhabhi, conceded. A note says that a safe finish is a win and only solo games count. Reset with confirmation. The page shows the offline score; an Online tab comes with online play, not before.
 
 ## Settings
-Name and avatar colour at the top (same as on Score; the name is your seat in solo). Language (Hinglish, English, हिन्दी), table theme, sound, vibration, show legal cards, trick 1 protected, strict A♠ lead, take from left, loser label (Bhabhi, Pabho, Donkey), four-colour deck, last-card rule (Waste draw / Neighbour draw / Free escape: three choices, not the toggle in the image), handedness (Play button side), reduce motion, speed 1x/2x. Changes apply at once and are saved. Rule changes apply from the next match. The last button opens the privacy policy (not in the in-game menu).
+Name and avatar colour at the top (same as on Score; the name is your seat in solo). Language (Hinglish, English, हिन्दी), table theme, sound, vibration, show legal cards, trick 1 protected, strict A♠ lead, take from left, loser label (Bhabhi, Pabho, Donkey), four-colour deck, last-card rule (Waste draw / Neighbour draw / Free escape: three choices, not the toggle in the image), handedness (Play button side), reduce motion, speed 1x/2x, play with one tap, auto-play the only card. Changes apply at once and are saved. Rule changes apply from the next match. The last button opens the privacy policy (not in the in-game menu).
 
 ## Privacy policy
 Four text panels. Same content as `docs/privacy-policy.md`; change both together.
 
 ## Known faults in the images (do not copy)
+- `table-faces.png`: tilted table cards, light bulb icon instead of the word Hint, brown page background.
 - `game.png`: hand unsorted, trick covers a seat, hint hidden behind a card.

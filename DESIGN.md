@@ -37,7 +37,12 @@ Spacing 4, 8, 12, 16, 24, 32. Radius: cards 8, panels 20, buttons and pills full
 - **Choice pills:** one selected in gold, the rest dark.
 - **Toggle:** gold when on, grey when off.
 - **Playing card:** rank and suit in the top-left corner, the only part visible in an overlapped hand. States: legal (raised 8dp), illegal (grey face), selected (raised 18dp with gold outline).
-- **Seat:** avatar initial, name, card count, gold ring on turn, `SAFE #N` badge.
+- **Seat:** drawn face in the avatar colour, name, card count, gold ring on turn, `SAFE #N` badge. A bot's mouth changes and a white speech bubble shows above it for 1.6 s.
+- **Table:** felt lit in the middle, a wooden rim (`#6B3F22` on `#2B170C`) and a thin `brand` gold line inside it.
+- **Card back:** dark red with a gold line and a gold spade, inside a white border.
+
+## Motion
+A played card takes 0.3 s and eases out; it shrinks from hand size to table size. Hand cards slide 180 ms to their new places. Pages and pop-ups fade in over 150 ms. A card let go too early returns in 160 ms. With "Reduce motion" none of these move.
 
 ## Accessibility
 Text contrast at least 4.5:1, touch targets at least 48dp, everything interactive inside the safe area.

@@ -15,6 +15,14 @@ namespace Bhabhi.Core.Profile
             "Manjit", "Meera", "Neha", "Nisha", "Priya", "Rahul", "Ravi", "Riya", "Rohan", "Sana", "Simran", "Sunita", "Vikram", "Zoya",
         };
 
+        private static readonly HashSet<string> Women = new HashSet<string>
+        {
+            "Aisha", "Ananya", "Deepa", "Isha", "Jasmin", "Kavita", "Meera", "Neha", "Nisha", "Priya", "Riya", "Sana", "Simran", "Sunita", "Zoya",
+        };
+
+        /// <summary>Whether a bot of this name is drawn as a woman.</summary>
+        public static bool IsWoman(string botName) => Women.Contains(botName);
+
         /// <summary>Different names in random order, never <paramref name="taken"/>.</summary>
         public static IReadOnlyList<string> PickRandom(int count, IRandomSource rng, string taken = null)
         {

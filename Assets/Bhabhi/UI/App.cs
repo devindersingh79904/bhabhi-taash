@@ -101,7 +101,7 @@ namespace Bhabhi.UI
 
         private void Awake()
         {
-            Application.targetFrameRate = 60;
+            Application.targetFrameRate = FrameRate(Screen.currentResolution.refreshRateRatio.value);
             Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
             Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);
             _config = Application.isEditor ? AppConfig.Load(".env") : new AppConfig();
@@ -130,6 +130,13 @@ namespace Bhabhi.UI
             if (!Data.Settings.SeenIntro) ShowIntro();
             _back.Enable();
             _updates = new UpdatePrompts(this, Store(), Application.version, firstRun);
+        }
+
+        /// <summary>An even share of the display's rate, about 60 to 90 a second, because an uneven one stutters.</summary>
+        internal static int FrameRate(double displayRate)
+        {
+            int rate = (int)Math.Round(displayRate);
+            return rate < 60 ? 60 : rate / Mathf.CeilToInt(rate / 90f);
         }
 
         private void Update()
@@ -368,13 +375,16 @@ namespace Bhabhi.UI
             _screen?.Dispose();
             _screen = screen;
             _safe.Clear();
-            _safe.Add(screen.Build());
+            VisualElement page = screen.Build();
+            if (!Data.Settings.ReduceMotion) Ui.FadeIn(page);
+            _safe.Add(page);
             if (!(screen is GameScreen)) SetSecure(false);
         }
 
         /// <summary>Shows a menu or question over the whole screen, system bars included, with its content inside the safe area.</summary>
         internal void AddOverlay(VisualElement overlay)
         {
+            if (!Data.Settings.ReduceMotion) Ui.FadeIn(overlay);
             _root.Add(overlay);
             FitOverlay(overlay);
         }
@@ -477,15 +487,21 @@ namespace Bhabhi.UI
 
         protected static string T(string key, params object[] args) => Strings.Get(key, args);
 
-        protected static VisualElement Avatar(string name, int colour)
+        /// <summary>The profile's own avatar for seat 0, and a face that suits the name for a bot.</summary>
+        protected VisualElement SeatAvatar(IReadOnlyList<SeatConfig> seats, int seat)
         {
-            VisualElement avatar = Ui.Box("avatar", Ui.Text(Initial(name), "avatar-text"));
+            if (seat == 0) return Avatar(App.Data.Profile.Avatar);
+            return Avatar(seat, seats[seat].IsHuman ? seat : Portrait.ForBot(seats[seat].Name, seat));
+        }
+
+        protected static VisualElement Avatar(int colour) => Avatar(colour, colour);
+
+        private static VisualElement Avatar(int colour, int look)
+        {
+            VisualElement avatar = Ui.Box("avatar", new Portrait(look));
             avatar.pickingMode = PickingMode.Ignore;
             avatar.style.backgroundColor = App.AvatarColour(colour);
             return avatar;
         }
-
-        private static string Initial(string name) =>
-            System.Globalization.StringInfo.GetNextTextElement(name).ToUpperInvariant();
     }
 }

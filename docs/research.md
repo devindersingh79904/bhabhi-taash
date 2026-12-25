@@ -98,3 +98,6 @@
 6. **Take-from-Left Edge Cases**: Skip already-escaped left seats clockwise; immediately mark neighbor escaped and check `activePlayers.Count == 1`; guard 2-player instant-loss state.
 7. **2-Player Simultaneous Empty & Loop Prevention**: Both empty on clean trick → leader loses (Bhabhi); Thulla on waste-drawn lead → leader loses immediately; enforce `>500`-trick cycle cap in Monte Carlo QA sims.
 8. **Input/Animation & Lifecycle Races**: Strict FSM (`AwaitingInput → AnimatingCard → ResolvingTrick → PrivacyShield → GameOver`), cancel coroutines/tweens on Concede/Restart, mask on `OnApplicationPause`/`Focus`.
+
+## Later research
+- Smooth play, missing features and the production release (BHABI-26 to 30): [smooth-play-research.md](../artifacts/research/smooth-play-research.md)

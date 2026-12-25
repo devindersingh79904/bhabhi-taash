@@ -24,6 +24,14 @@ namespace Bhabhi.UI
 
         public static VisualElement Box(string classes, params VisualElement[] children) => new VisualElement().With(classes, children);
 
+        /// <summary>Lets an element appear softly instead of at once.</summary>
+        public static void FadeIn(VisualElement element)
+        {
+            element.With("fade fade-start");
+            // One frame later, because a change before the first style pass is not animated.
+            element.schedule.Execute(() => element.RemoveFromClassList("fade-start")).StartingIn(1000 / 60);
+        }
+
         public static Label Text(string text, string classes) => new Label(text) { pickingMode = PickingMode.Ignore }.With(classes);
 
         public static Button Button(string text, string classes, Action onClick) =>
