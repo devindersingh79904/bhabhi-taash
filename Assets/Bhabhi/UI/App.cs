@@ -31,6 +31,7 @@ namespace Bhabhi.UI
         private const float DialogMarginDp = 24;
         private const float SheetMarginDp = 16;
         private const float KeyboardClosingSeconds = 0.4f;
+        private const float TurningSeconds = 1;
 
         private static readonly Color32[] AvatarColours =
         {
@@ -52,6 +53,8 @@ namespace Bhabhi.UI
         private Rect _lastSafeArea;
         private Vector4 _insets;
         private Vector2Int _lastSize;
+        private float _turned = float.NegativeInfinity;
+        private float _hideAt = float.PositiveInfinity;
         private float _keyboardHeight;
         private float _keyboardSeen = float.NegativeInfinity;
 
@@ -75,6 +78,10 @@ namespace Bhabhi.UI
         public HapticPlayer Haptics { get; private set; }
         internal int DefaultPlayers => _config.DefaultPlayers;
         internal AppScreen CurrentScreen => _screen;
+
+        /// <summary>False behind the notification shade or beside another app: the page is still drawn, but nothing may move on.</summary>
+        internal bool Focused { get; private set; } = true;
+
         internal VisualElement Root => _root;
 
         /// <summary>The profile name, translated while the player has not chosen one.</summary>
@@ -118,6 +125,7 @@ namespace Bhabhi.UI
 
         private void Update()
         {
+            HideWhenDue();
             _screen.Tick(Mathf.Min(Time.unscaledDeltaTime, Time.maximumDeltaTime));
             float keyboard = KeyboardHeight();
             if (keyboard > 0) _keyboardSeen = Time.unscaledTime;
@@ -129,9 +137,22 @@ namespace Bhabhi.UI
             FitBottom();
         }
 
-        private void OnApplicationFocus(bool focused)
+        private void OnApplicationFocus(bool focused) => FocusChanged(focused);
+
+        /// <summary>Turning the screen also takes the focus away for a moment, which is no reason to hide the cards.</summary>
+        internal void FocusChanged(bool focused)
         {
-            if (!focused) _screen?.OnHidden();
+            Focused = focused;
+            bool turning = _lastSize != new Vector2Int(Screen.width, Screen.height) || Time.unscaledTime - _turned < TurningSeconds;
+            _hideAt = focused ? float.PositiveInfinity : Time.unscaledTime + (turning ? TurningSeconds : 0);
+            HideWhenDue();
+        }
+
+        private void HideWhenDue()
+        {
+            if (Time.unscaledTime < _hideAt) return;
+            _hideAt = float.PositiveInfinity;
+            _screen?.OnHidden();
         }
 
         private void OnApplicationPause(bool paused)
@@ -355,7 +376,9 @@ namespace Bhabhi.UI
         private void FitScreen()
         {
             _lastSafeArea = Screen.safeArea;
-            _lastSize = new Vector2Int(Screen.width, Screen.height);
+            var size = new Vector2Int(Screen.width, Screen.height);
+            if (size != _lastSize) _turned = Time.unscaledTime;
+            _lastSize = size;
             if (CaptureTarget != null) return;
             SetLayout(_lastSafeArea.width, _lastSafeArea.height, Screen.dpi);
             SetInsets(new Vector4(Screen.height - _lastSafeArea.yMax, Screen.width - _lastSafeArea.xMax, _lastSafeArea.yMin, _lastSafeArea.xMin) / _panel.scale);

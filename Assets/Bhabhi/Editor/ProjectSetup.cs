@@ -81,6 +81,8 @@ namespace Bhabhi.Editor
             PlayerSettings.companyName = "Devinder Singh Panesar";
             PlayerSettings.productName = "Bhabhi Taash";
             PlayerSettings.bundleVersion = "1.0.0";
+            // Android takes the focus away while it turns the screen and gives it back once the app has drawn. An app that stops drawing without focus never gets it back.
+            PlayerSettings.runInBackground = true;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = true;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;

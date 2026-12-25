@@ -83,7 +83,7 @@ namespace Bhabhi.UI.Screens
         internal bool IsDealing => _dealing;
 
         private GameSettings Settings => App.Data.Settings;
-        private bool Paused => _pauseMenu != null || App.Root.Q("dialog") != null;
+        private bool Paused => !App.Focused || _pauseMenu != null || App.Root.Q("dialog") != null;
 
         public override VisualElement Build()
         {

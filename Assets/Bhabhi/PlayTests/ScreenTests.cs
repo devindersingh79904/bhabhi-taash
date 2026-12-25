@@ -231,9 +231,25 @@ namespace Bhabhi.PlayTests
             yield return Capture("shield");
             Session.ConfirmShield();
             yield return Until(() => Hand().Count > 0);
-            _app.CurrentScreen.OnHidden();
+            _app.FocusChanged(false);
+            Assert.That(Hand(), Is.Empty, "the cards go as soon as another app is in front");
+            _app.FocusChanged(true);
             yield return Until(() => _app.Root.Q("shield") != null);
             Assert.That(_app.Root.Query(className: "hand-card").ToList(), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator NothingMovesWithoutFocus()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", 3);
+            Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+            _app.FocusChanged(false);
+            string before = Cards(Session);
+            yield return Frames(60);
+            Assert.That(Cards(Session), Is.EqualTo(before));
+            _app.FocusChanged(true);
+            yield return Until(() => Session.Phase == SessionPhase.HumanTurn);
         }
 
         [UnityTest]

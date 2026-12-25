@@ -40,6 +40,10 @@ namespace Bhabhi.Tests
         public void SoundPlaysAtFullQuality() =>
             Assert.That(System.IO.File.ReadAllText("ProjectSettings/AudioManager.asset"), Does.Contain("m_SampleRate: 48000"));
 
+        /// <summary>Without this, turning the phone can freeze the app: Android waits for a picture and Unity waits for the focus.</summary>
+        [Test]
+        public void TheAppKeepsDrawingWithoutFocus() => Assert.That(UnityEditor.PlayerSettings.runInBackground, Is.True);
+
         [Test]
         public void EverySettingChoiceHasAName()
         {
