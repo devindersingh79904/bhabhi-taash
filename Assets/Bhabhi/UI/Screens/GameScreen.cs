@@ -102,7 +102,12 @@ namespace Bhabhi.UI.Screens
             _chips = Ui.Box("chips");
             _hand = new ScrollView(ScrollViewMode.Horizontal) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, verticalScrollerVisibility = ScrollerVisibility.Hidden };
             _hand.AddToClassList("hand");
-            _hand.RegisterCallback<GeometryChangedEvent>(e => { if (!Mathf.Approximately(e.oldRect.width, e.newRect.width)) RefreshHand(); });
+            _hand.RegisterCallback<GeometryChangedEvent>(e => 
+            {
+                if (Mathf.Approximately(e.oldRect.width, e.newRect.width)) return;
+                if (_handViews.Count == 0) RefreshHand();
+                else RedrawHand();
+            });
 
             _screen = Ui.Box("screen game",
                 Ui.Box("game-bar", Ui.Button(T("menu"), "btn-small", OnBack), _status, _mine),
@@ -451,6 +456,17 @@ namespace Bhabhi.UI.Screens
         private void RefreshHand() =>
             ShowHand(_session.VisibleSeat < 0 ? Array.Empty<Card>() : HandLayout.Sort(_session.Engine.HandOf(_session.VisibleSeat)));
 
+        /// <summary>
+        /// Lays the hand out again with the same card selected. It keeps the cards on screen, not the engine's:
+        /// a move that is still being animated must not show early.
+        /// </summary>
+        private void RedrawHand()
+        {
+            Card? selected = _selected?.Card;
+            ShowHand(_handViews.Select(v => v.Card).ToList());
+            if (selected != null) Select(_handViews.FirstOrDefault(v => v.Card == selected));
+        }
+
         private void ShowHand(IReadOnlyList<Card> cards)
         {
             Select(null);
@@ -580,7 +596,7 @@ namespace Bhabhi.UI.Screens
 
         private void OpenPauseMenu()
         {
-            _pauseMenu = Ui.Box("overlay", Ui.Box("panel dialog stack",
+            _pauseMenu = Ui.Box("overlay", Ui.Box("panel dialog stack pause",
                 Ui.Text(T("paused"), "heading center"),
                 Ui.Text(T("pausedInfo"), "caption center"),
                 Ui.Button(T("continue"), "btn-primary", ClosePauseMenu),
@@ -621,7 +637,6 @@ namespace Bhabhi.UI.Screens
         /// <summary>Continues exactly where the match stopped. Everything is drawn again because settings may have changed.</summary>
         private void ClosePauseMenu()
         {
-            Card? selected = _selected?.Card;
             _pauseMenu.RemoveFromHierarchy();
             _pauseMenu = null;
             _play.text = T("play");
@@ -629,9 +644,7 @@ namespace Bhabhi.UI.Screens
             _screen.Q(className: "game-bar").Q<Button>().text = T("menu");
             _table.Q<TableFelt>().MarkDirtyRepaint();
             RefreshSeats();
-            // The cards on screen, not the engine's: a move that is still being animated must not show early.
-            ShowHand(_handViews.Select(v => v.Card).ToList());
-            if (selected != null) Select(_handViews.FirstOrDefault(v => v.Card == selected));
+            RedrawHand();
             RefreshTurn();
             if (_shield != null) FillShield();
         }

@@ -1,6 +1,6 @@
 # UI Spec
 
-Tokens: [DESIGN.md](../DESIGN.md). Rules: [game-rules.md](game-rules.md). Reference size 390x884dp portrait; must also work at 360x640dp and on tablets.
+Tokens: [DESIGN.md](../DESIGN.md). Rules: [game-rules.md](game-rules.md). Reference size 390x884dp portrait; must also work at 360x640dp, in landscape from 720x344dp, and on tablets. Smaller screens are scaled down to fit.
 Images are in `artifacts/design/new/`. IDs are screens in Stitch project `1059993572687175109`.
 
 | Screen | Image | Stitch ID |
@@ -9,6 +9,7 @@ Images are in `artifacts/design/new/`. IDs are screens in Stitch project `105999
 | Solo setup | `setup.png` | `78fb61a3715843549835f9bdf10860f9` |
 | Family setup | `family-setup.png` | `5e484f3a65214254992068357acc6d94` |
 | Game table | `game.png` | `1f4018ccb0b04315afb956934d562e3b` |
+| Game table, landscape | `game-landscape.png` | `d95cbda783b54823953483017740898b` |
 | Pause menu | `pause-menu.png` | `9907854df72b471eb3bbdf5e9e30e5af` |
 | Exit question | `exit-confirm.png` | `e1ab8f9942e54c7c9d624d34ebbaf552` |
 | Take from left | `game-take-from-left-modal.png` | `9df372ca3309483eadbd497a33f07812` |
@@ -61,6 +62,13 @@ question or full page -> pause menu -> match. In a match, Back opens the pause m
 
 ## System bars
 The status bar and navigation bar stay visible and transparent; the page background runs behind them. Every control and card stays inside `Screen.safeArea`, which counts visible bars only: this is why the game is not full screen. Pop-ups dim the whole screen, bars included. `App.FitScreen` recalculates when the safe area changes, for example when the navigation mode is switched. `ManifestChanges` stops Android from closing the app on that switch.
+
+## Rotation
+Every screen works in portrait and landscape and follows the phone's rotation lock. Android turns the screen (`RotatingActivity`), because Unity's own auto-rotation ignores the sensor in 6000.7. Rotating only changes styles (`wide` on the root element), never the screen object, so cards, turn, score, clock, selected card, pause and any open page or question stay as they were.
+- Game table: table on the left half at full height; menu, turn, hint, buttons and hand on the right half.
+- Home, first-launch pages and Result: picture or outcome on the left, buttons or places on the right.
+- Setup: options scroll on the left, Start stays on the right. While typing, only the options show above the keyboard.
+- Questions put their two buttons side by side; the pause menu has Continue on its own row and the other four in pairs.
 
 ## Resume
 - The match is saved after the deal and after every move, so closing the app in any way loses nothing.

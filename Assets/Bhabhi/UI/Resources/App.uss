@@ -52,6 +52,7 @@
 .overlay { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgba(0,0,0,0.72); justify-content: center; align-items: center; }
 .dialog { width: 100%; max-width: 420px; background-color: var(--dialog); }
 .dialog > .heading, .dialog > .body { -unity-text-align: middle-center; }
+.dialog-buttons { flex-shrink: 0; }
 .dialog-no { margin-top: 12px; }
 .overlay.shield { background-color: var(--page); padding: 24px; }
 .overlay.sheet > * { width: 100%; max-width: 528px; }
@@ -65,6 +66,8 @@
 .home-card .card-pip { width: 44px; height: 44px; left: 25px; top: 58px; }
 .avatar { width: 48px; height: 48px; border-radius: 24px; align-items: center; justify-content: center; flex-shrink: 0; border-width: 3px; border-color: rgba(255,253,248,0.25); }
 .avatar-text { font-size: 19px; -unity-font-definition: resource("Fonts/Poppins-Bold"); color: #FFFDF8; }
+.split-main { flex-grow: 1; }
+.split-side, .setup-start { flex-shrink: 0; }
 .profile-text { margin-left: 12px; flex-grow: 1; flex-shrink: 1; }
 
 .card { position: relative; background-color: #FFFDF8; border-radius: 8px; border-width: 1px; border-color: rgba(17,24,39,0.35); width: 64px; height: 92px; }
@@ -122,3 +125,29 @@
 .swatches { flex-direction: row; justify-content: space-between; }
 .swatch { width: 48px; height: 48px; padding: 0; border-radius: 24px; border-width: 3px; }
 .swatch-on { border-color: #FFFDF8; }
+
+/* Landscape: two halves side by side. App.SetLayout adds "wide" to the root, and "typing" is on while the keyboard is open. */
+.wide .safe { max-width: 1100px; }
+.wide .screen { width: 100%; max-width: 640px; align-self: center; }
+.wide .screen.split, .wide .screen.game, .wide .screen.result { max-width: none; }
+.wide .split { flex-direction: row; align-items: center; }
+.wide .split-main { width: 50%; align-self: stretch; padding-right: 16px; }
+.wide .split-side { width: 50%; }
+.wide .split-side .gap { margin-bottom: 0; }
+.wide .setup-start { width: 200px; margin-left: 16px; align-self: flex-end; }
+.wide .split > .grow { align-self: stretch; flex-basis: 0; }
+.wide.typing .header, .wide.typing .setup-start { display: none; }
+.wide .result { padding-right: 50%; justify-content: center; }
+.wide .result-rows { position: absolute; left: 50%; margin-left: 12px; right: 16px; top: 12px; bottom: 16px; }
+.wide .dialog { max-width: 480px; }
+.wide .dialog-buttons { flex-direction: row; }
+.wide .dialog-buttons > .btn { flex-grow: 1; flex-basis: 0; margin: 0 6px; }
+.wide .pause { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+.wide .pause > * { width: 100%; }
+.wide .pause > .btn-secondary { width: 48.5%; }
+.wide .shield-body { max-width: 640px; }
+.wide .shield-body .gap { margin-top: 4px; margin-bottom: 4px; }
+.wide .game { padding: 4px 0 4px 50%; }
+.wide .table { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; }
+.wide .hint { flex-grow: 1; }
+.wide .banner { bottom: 4px; }

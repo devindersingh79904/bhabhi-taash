@@ -98,8 +98,9 @@ namespace Bhabhi.UI
             overlay.Add(Box("panel dialog",
                 Text(title, "heading"),
                 Text(body, "body gap"),
-                Button(yes, yesClass, () => Answer(onYes)),
-                Button(no, noClass + " dialog-no", () => Answer(onNo))));
+                Box("dialog-buttons",
+                    Button(yes, yesClass, () => Answer(onYes)),
+                    Button(no, noClass + " dialog-no", () => Answer(onNo)))));
             app.AddOverlay(overlay);
             void Answer(Action then)
             {

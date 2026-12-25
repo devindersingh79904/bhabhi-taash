@@ -5,7 +5,7 @@ using UnityEditor.Build;
 
 namespace Bhabhi.Editor
 {
-    /// <summary>Changes Unity's generated Android manifest in two places that have no player setting.</summary>
+    /// <summary>Changes Unity's generated Android manifest in three places that have no player setting.</summary>
     internal sealed class ManifestChanges : IPostGenerateGradleAndroidProject
     {
         // The game is offline, but Unity asks for internet access by default. "remove" also covers bundled libraries.
@@ -16,6 +16,9 @@ namespace Bhabhi.Editor
         private const string HandledChanges = "android:configChanges=\"";
         private const string AssetPaths = "assetsPaths|";
 
+        private const string UnityActivity = "android:name=\"com.unity3d.player.UnityPlayerGameActivity\"";
+        private const string RotatingActivity = "android:name=\"com.devinder.bhabhitaash.RotatingActivity\"";
+
         public int callbackOrder => 0;
 
         public void OnPostGenerateGradleAndroidProject(string path)
@@ -24,6 +27,7 @@ namespace Bhabhi.Editor
             string manifest = File.ReadAllText(file);
             manifest = ReplaceOnce(manifest, Permission, OfflinePermission, file);
             manifest = ReplaceOnce(manifest, HandledChanges, HandledChanges + AssetPaths, file);
+            manifest = ReplaceOnce(manifest, UnityActivity, RotatingActivity, file);
             File.WriteAllText(file, manifest);
         }
 

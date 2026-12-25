@@ -57,6 +57,10 @@ namespace Bhabhi.Tests
         [TestCase(720, 1280, 320, 2f)]
         [TestCase(320, 568, 160, 568f / 640)]
         [TestCase(1600, 2560, 320, 1600f / 560)]
+        [TestCase(2400, 1080, 420, 2.625f)]
+        [TestCase(1280, 720, 320, 1280f / 720)]
+        [TestCase(568, 320, 160, 568f / 720)]
+        [TestCase(2560, 1600, 320, 2560f / 960)]
         public void LayoutScaleSuitsTheScreen(float width, float height, float dpi, float expected) =>
             Assert.That(App.ScaleFor(width, height, dpi), Is.EqualTo(expected).Within(0.001f));
     }

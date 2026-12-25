@@ -51,7 +51,7 @@ namespace Bhabhi.PlayTests
             App.WaitScale = waitScale;
             Ui.QuestionGuardSeconds = 0;
             _app = new GameObject("App").AddComponent<App>();
-            _app.SetScale(App.ScaleFor(width * _pixelScale, height * _pixelScale, 160 * _pixelScale));
+            _app.SetLayout(width * _pixelScale, height * _pixelScale, 160 * _pixelScale);
             _app.Data.Settings.SeenIntro = true;
             _app.Data.Settings.Sound = false;
             _app.ApplySettings();
@@ -67,6 +67,7 @@ namespace Bhabhi.PlayTests
         {
             yield return new WaitForSecondsRealtime(0.2f);
             AssertTextFits(name);
+            AssertControlsOnScreen(name);
             RenderTexture previous = RenderTexture.active;
             RenderTexture.active = _target;
             var image = new Texture2D(_target.width, _target.height, TextureFormat.RGB24, false);
@@ -75,6 +76,44 @@ namespace Bhabhi.PlayTests
             Directory.CreateDirectory(OutputFolder);
             File.WriteAllBytes($"{OutputFolder}/{name}.png", image.EncodeToPNG());
             Object.DestroyImmediate(image);
+        }
+
+        /// <summary>Phone sizes under test, portrait and landscape.</summary>
+        private static int HeightFor(int width) => width switch { 360 => 640, 390 => 844, 720 => 344, 844 => 390, _ => throw new System.ArgumentOutOfRangeException(nameof(width)) };
+
+        private void AssertControlsOnScreen(string screen)
+        {
+            Rect whole = _app.Root.worldBound;
+            foreach (Button button in _app.Root.Query<Button>().ToList())
+            {
+                ScrollView scroll = button.GetFirstAncestorOfType<ScrollView>();
+                Rect bounds = (scroll ?? (VisualElement)button).worldBound;
+                if (bounds.width <= 0) continue;
+                Assert.That(bounds.xMin >= -0.5f && bounds.yMin >= -0.5f && bounds.xMax <= whole.xMax + 0.5f && bounds.yMax <= whole.yMax + 0.5f, Is.True,
+                    $"'{button.text}' at {bounds} leaves the screen {whole} on {screen}");
+                // A pop-up may cover the page, but two controls of the same layer may not touch.
+                foreach (Button other in _app.Root.Query<Button>().ToList())
+                {
+                    if (other == button || scroll != null || other.GetFirstAncestorOfType<ScrollView>() != null || Layer(other) != Layer(button) || other.worldBound.width <= 0) continue;
+                    Assert.That(button.worldBound.Overlaps(other.worldBound), Is.False, $"'{button.text}' covers '{other.text}' on {screen}");
+                }
+            }
+        }
+
+        private static VisualElement Layer(VisualElement element)
+        {
+            while (element != null && !element.ClassListContains("overlay") && !element.ClassListContains("screen")) element = element.parent;
+            return element;
+        }
+
+        private IEnumerator Rotate()
+        {
+            RenderTexture old = _target;
+            _target = new RenderTexture(old.height, old.width, 24);
+            _app.GetComponent<UIDocument>().panelSettings.targetTexture = _target;
+            _app.SetLayout(_target.width, _target.height, 160 * _pixelScale);
+            Object.DestroyImmediate(old);
+            yield return Frames(4);
         }
 
         private void AssertTextFits(string screen)
@@ -113,9 +152,9 @@ namespace Bhabhi.PlayTests
         private GameSession Session => ((GameScreen)_app.CurrentScreen).Session;
 
         [UnityTest]
-        public IEnumerator MenusFitInEveryLanguage([Values(Language.Hinglish, Language.English, Language.Hindi)] Language language, [Values(360, 390)] int width)
+        public IEnumerator MenusFitInEveryLanguage([Values(Language.Hinglish, Language.English, Language.Hindi)] Language language, [Values(360, 390, 720, 844)] int width)
         {
-            yield return Launch(width, width == 360 ? 640 : 844);
+            yield return Launch(width, HeightFor(width));
             _app.Data.Settings.Language = language;
             _app.ApplySettings();
             var screens = new (string, System.Action)[]
@@ -131,9 +170,9 @@ namespace Bhabhi.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator SoloMatchPlaysToTheResult([Values(4, 5, 6)] int players, [Values(360, 390)] int width)
+        public IEnumerator SoloMatchPlaysToTheResult([Values(4, 5, 6)] int players, [Values(360, 390, 720, 844)] int width)
         {
-            yield return Launch(width, width == 360 ? 640 : 844, 0.02f);
+            yield return Launch(width, HeightFor(width), 0.02f);
             _app.Data.Settings.ReduceMotion = true;
             yield return StartGame("H" + new string('B', players - 1), 11);
             bool captured = false;
@@ -156,9 +195,9 @@ namespace Bhabhi.PlayTests
             Assert.That(captured, Is.True);
             Assert.That(_app.CurrentScreen, Is.InstanceOf<ResultScreen>());
             Assert.That(_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, Is.EqualTo(1));
-            yield return Capture($"result-{players}p");
+            yield return Capture($"result-{players}p-{width}");
             _app.ShowScore();
-            yield return Capture($"score-after-{players}p");
+            yield return Capture($"score-after-{players}p-{width}");
         }
 
         [UnityTest]
@@ -184,9 +223,9 @@ namespace Bhabhi.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator TakingFromLeftNeedsConfirmationAndHugeHandsStayUsable([Values(360, 390)] int width)
+        public IEnumerator TakingFromLeftNeedsConfirmationAndHugeHandsStayUsable([Values(360, 390, 720, 844)] int width)
         {
-            yield return Launch(width, width == 360 ? 640 : 844, 0.02f);
+            yield return Launch(width, HeightFor(width), 0.02f);
             yield return StartGame("HBBBBB", FirstSeedWhereHumanLeads(6));
             var game = (GameScreen)_app.CurrentScreen;
             yield return Capture($"game-start-{width}");
@@ -239,9 +278,9 @@ namespace Bhabhi.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator EverythingStaysClearOfTheSystemBars([Values("home", "solo", "family", "score", "settings", "rules", "game", "pause", "exit")] string page)
+        public IEnumerator EverythingStaysClearOfTheSystemBars([Values("home", "solo", "family", "score", "settings", "rules", "game", "pause", "exit")] string page, [Values] bool wide)
         {
-            yield return Launch(waitScale: 0.02f);
+            yield return Launch(wide ? 892 : 390, wide ? 460 : 844, 0.02f);
             const float top = 52, bottom = 48;
             _app.SetInsets(new Vector4(top, 0, bottom, 0));
             if (page == "solo" || page == "family") _app.ShowSetup(page == "family");
@@ -254,7 +293,7 @@ namespace Bhabhi.PlayTests
                 if (page != "game") Click(Strings.Get("menu"));
                 if (page == "exit") Click(Strings.Get("home"));
             }
-            yield return Capture("bars-" + page);
+            yield return Capture($"bars-{page}-{wide}");
             Rect whole = _app.Root.worldBound;
             foreach (VisualElement e in _app.Root.Query<VisualElement>().Where(e => e is Button || e.ClassListContains("hand-card")).ToList())
             {
@@ -265,6 +304,67 @@ namespace Bhabhi.PlayTests
             }
             foreach (VisualElement overlay in _app.Root.Children().Where(e => e.ClassListContains("overlay")))
                 Assert.That(overlay.worldBound, Is.EqualTo(whole), "the dimming covers the whole screen");
+        }
+
+        [UnityTest]
+        public IEnumerator RotatingKeepsTheMatchTheSelectionAndWhateverIsOpen()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", 3);
+            GameSession session = Session;
+            AppScreen screen = _app.CurrentScreen;
+            string before = Cards(session);
+            yield return Frames(3);
+            Card selected = session.Engine.LegalCards(0)[0];
+            Tap(_app.Root.Query<CardView>(className: "hand-card").Where(c => c.Card == selected).First());
+            void AssertSame(string when)
+            {
+                Assert.That((_app.CurrentScreen, Session), Is.EqualTo((screen, session)), when);
+                Assert.That(Cards(session), Is.EqualTo(before), when);
+                Assert.That(_app.Root.Query<CardView>(className: "hand-card-on").ToList().Select(c => c.Card), Is.EqualTo(new[] { selected }), when);
+                Assert.That(_app.Root.Query(className: "hand-card").ToList(), Has.Count.EqualTo(session.Engine.HandOf(0).Count), when);
+                foreach (VisualElement card in _app.Root.Query(className: "hand-card").ToList())
+                    Assert.That(_app.Root.worldBound.Contains(card.worldBound.min) && _app.Root.worldBound.Contains(card.worldBound.max - Vector2.one), Is.True, "card off screen " + when);
+                AssertTrickClearsSeats();
+            }
+            AssertSame("before");
+            for (int i = 0; i < 4; i++)
+            {
+                yield return Rotate();
+                yield return Capture("rotated-game-" + i % 2);
+                AssertSame("turn " + i);
+            }
+            Click(Strings.Get("menu"));
+            foreach (string open in new[] { null, "rules", "settings", "restart", "home" })
+            {
+                if (open != null) Press(_app.Root.Q("pause").Query<Button>().Where(b => b.text == Strings.Get(open)).First());
+                for (int i = 0; i < 2; i++)
+                {
+                    yield return Rotate();
+                    yield return Capture($"rotated-{open ?? "pause"}-{i}");
+                    Assert.That((_app.Root.Query("pause").ToList().Count, _app.Root.Query("dialog").ToList().Count), Is.EqualTo((1, open == null ? 0 : 1)), open);
+                    AssertSame(open ?? "pause");
+                }
+                if (open != null) _app.Back();
+            }
+            Assert.That(_app.Data.Profile.Score(ScoreMode.Offline).GamesPlayed, Is.Zero, "nothing conceded");
+            Click(Strings.Get("continue"));
+            Click(Strings.Get("play"));
+            Assert.That(session.Engine.HandOf(0), Has.None.EqualTo(selected), "the selected card is played");
+        }
+
+        [UnityTest]
+        public IEnumerator TheShieldFitsInLandscape([Values(Language.Hinglish, Language.English, Language.Hindi)] Language language)
+        {
+            yield return Launch(720, 344, 0.02f);
+            _app.Data.Settings.Language = language;
+            _app.ApplySettings();
+            _app.StartRound(new SeededRandomSource(5), Seats("HHHH"));
+            yield return Until(() => _app.Root.Q("shield") != null);
+            yield return Capture("shield-wide-" + language);
+            Button ready = _app.Root.Q("shield").Q<Button>();
+            foreach (VisualElement child in ready.parent.Children())
+                Assert.That(child.worldBound.yMin >= 0 && child.worldBound.yMax <= _app.Root.worldBound.yMax, Is.True, "cut off");
         }
 
         [UnityTest]
@@ -352,7 +452,7 @@ namespace Bhabhi.PlayTests
         {
             Object.DestroyImmediate(_app.gameObject);
             _app = new GameObject("App").AddComponent<App>();
-            _app.SetScale(App.ScaleFor(_target.width, _target.height, 160 * _pixelScale));
+            _app.SetLayout(_target.width, _target.height, 160 * _pixelScale);
             yield return Frames(3);
             Assert.That(_app.CurrentScreen, Is.InstanceOf<HomeScreen>());
         }

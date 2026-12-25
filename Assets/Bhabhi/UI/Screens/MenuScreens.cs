@@ -28,21 +28,23 @@ namespace Bhabhi.UI.Screens
             queen.style.rotate = new Rotate(10);
             ace.style.translate = new Translate(0, -12);
             VisualElement cards = Ui.Box("home-cards", king, ace, queen);
-            return Ui.Box("screen",
-                Ui.Text("BHABHI TAASH", "title").Shrink(),
-                Ui.Text(T("tagline"), "body center"),
-                cards,
-                Ui.Box("panel row",
-                    Avatar(App.PlayerName, p.Avatar),
-                    Ui.Box("profile-text", Ui.Text(App.PlayerName, "heading"), Ui.Text(T("winRate", ScoreScreen.WinPercent(score)), "caption")),
-                    Ui.Text(T("points", score.Points), "heading gold")),
-                Ui.Box("stack",
-                    Ui.Button(T("playSolo"), "btn-primary", () => App.Play(false)),
-                    Ui.Button(T("playFamily"), "btn-light", () => App.Play(true)),
-                    Ui.Box("pills gap",
-                        Ui.Button(T("rules"), "pill", App.ShowRules),
-                        Ui.Button(T("score"), "pill", App.ShowScore),
-                        Ui.Button(T("settings"), "pill", App.ShowSettings))));
+            return Ui.Box("screen split",
+                Ui.Box("split-main",
+                    Ui.Text("BHABHI TAASH", "title").Shrink(),
+                    Ui.Text(T("tagline"), "body center"),
+                    cards),
+                Ui.Box("split-side",
+                    Ui.Box("panel row",
+                        Avatar(App.PlayerName, p.Avatar),
+                        Ui.Box("profile-text", Ui.Text(App.PlayerName, "heading"), Ui.Text(T("winRate", ScoreScreen.WinPercent(score)), "caption")),
+                        Ui.Text(T("points", score.Points), "heading gold")),
+                    Ui.Box("stack",
+                        Ui.Button(T("playSolo"), "btn-primary", () => App.Play(false)),
+                        Ui.Button(T("playFamily"), "btn-light", () => App.Play(true)),
+                        Ui.Box("pills gap",
+                            Ui.Button(T("rules"), "pill", App.ShowRules),
+                            Ui.Button(T("score"), "pill", App.ShowScore),
+                            Ui.Button(T("settings"), "pill", App.ShowSettings)))));
         }
 
         /// <summary>Back must not close the app by accident.</summary>
@@ -62,7 +64,7 @@ namespace Bhabhi.UI.Screens
 
         public override VisualElement Build()
         {
-            _screen = Ui.Box("screen");
+            _screen = Ui.Box("screen split");
             Fill();
             return _screen;
         }
@@ -82,13 +84,13 @@ namespace Bhabhi.UI.Screens
                 view.style.marginLeft = view.style.marginRight = 8;
                 cards.Add(view);
             }
-            _screen.Add(Ui.Text(_page + " / " + Pages, "caption center"));
-            _screen.Add(cards);
-            _screen.Add(Ui.Box("panel", Ui.Text(T("r" + _page + "t"), "heading gold"), Ui.Text(T("r" + _page + "b"), "body gap")));
             bool last = _page == Pages;
-            _screen.Add(Ui.Box("stack",
-                Ui.Button(T(last ? "letsPlay" : "next"), "btn-primary", () => { if (last) Done(); else { _page++; Fill(); } }),
-                Ui.Button(T("skip"), "btn-secondary", Done)));
+            _screen.Add(Ui.Box("split-main", Ui.Text(_page + " / " + Pages, "caption center"), cards));
+            _screen.Add(Ui.Box("split-side",
+                Ui.Box("panel", Ui.Text(T("r" + _page + "t"), "heading gold"), Ui.Text(T("r" + _page + "b"), "body gap")),
+                Ui.Box("stack",
+                    Ui.Button(T(last ? "letsPlay" : "next"), "btn-primary", () => { if (last) Done(); else { _page++; Fill(); } }),
+                    Ui.Button(T("skip"), "btn-secondary", Done))));
         }
 
         private void Done()
@@ -127,12 +129,12 @@ namespace Bhabhi.UI.Screens
             FillOptions();
             return Ui.Box("screen",
                 Ui.Header(T("back"), T(_family ? "playFamily" : "playSolo"), OnBack),
-                Ui.Scroll(Ui.Box("panel",
-                    Ui.Text(T("howMany"), "label"),
-                    Ui.Pills(new[] { 4, 5, 6 }, _players, n => n.ToString(), n => { _players = n; FillOptions(); }),
-                    _options)),
-                _message,
-                Ui.Button(T("start"), "btn-primary", Start));
+                Ui.Box("split grow",
+                    Ui.Scroll(Ui.Box("panel",
+                        Ui.Text(T("howMany"), "label"),
+                        Ui.Pills(new[] { 4, 5, 6 }, _players, n => n.ToString(), n => { _players = n; FillOptions(); }),
+                        _options)),
+                    Ui.Box("setup-start", _message, Ui.Button(T("start"), "btn-primary", Start))));
         }
 
         private void FillOptions()
@@ -235,11 +237,11 @@ namespace Bhabhi.UI.Screens
             IEnumerable<int> unfinished = Enumerable.Range(0, _seats.Count).Where(s => s != _result.LoserSeat && !_result.EscapeOrder.Contains(s));
             foreach (int seat in _result.EscapeOrder.Concat(unfinished).Append(_result.LoserSeat)) rows.Add(Row(seat, label, conceded));
 
-            return Ui.Box("screen",
+            return Ui.Box("screen result",
                 Ui.Box("panel",
                     Ui.Text(headline, "title gold").Shrink(),
                     Ui.Text(T("matchStats", _result.TricksPlayed, $"{(int)_duration.TotalMinutes}:{_duration.Seconds:00}"), "body center")),
-                Ui.Scroll(Ui.Box("panel", rows)),
+                Ui.Scroll(Ui.Box("panel", rows)).With("result-rows"),
                 Ui.Box("stack",
                     Ui.Button(T("playAgain"), "btn-primary", () => Leave(App.PlayAgain)),
                     Ui.Box("pills gap",

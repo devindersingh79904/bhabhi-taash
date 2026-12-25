@@ -22,10 +22,11 @@ namespace Bhabhi.UI
     /// <summary>Composition root: loads the save, applies settings, and swaps screens.</summary>
     public sealed class App : MonoBehaviour
     {
-        private const float MinimumWidthDp = 360;
-        private const float MinimumHeightDp = 640;
-        private const float ContentWidthDp = 560;
-        private const float ContentHeightDp = 800;
+        // The smallest page each layout fits on, and the page a tablet is enlarged to.
+        private static readonly Vector2 PortraitMinimumDp = new Vector2(360, 640);
+        private static readonly Vector2 PortraitContentDp = new Vector2(560, 800);
+        private static readonly Vector2 WideMinimumDp = new Vector2(720, 344);
+        private static readonly Vector2 WideContentDp = new Vector2(960, 440);
         private const float BaselineDpi = 160;
         private const float DialogMarginDp = 24;
         private const float SheetMarginDp = 16;
@@ -124,6 +125,7 @@ namespace Bhabhi.UI
             if (Screen.safeArea != _lastSafeArea || _lastSize != new Vector2Int(Screen.width, Screen.height)) FitScreen();
             if (Mathf.Approximately(keyboard, _keyboardHeight)) return;
             _keyboardHeight = keyboard;
+            _root.EnableInClassList("typing", keyboard > 0);
             FitBottom();
         }
 
@@ -350,16 +352,24 @@ namespace Bhabhi.UI
             overlay.style.paddingLeft = _insets.w + margin;
         }
 
-        /// <summary>Uses real dp, shrunk on very small screens so the layout always has 360x640dp, and enlarged to fill tablets.</summary>
         private void FitScreen()
         {
             _lastSafeArea = Screen.safeArea;
             _lastSize = new Vector2Int(Screen.width, Screen.height);
             if (CaptureTarget != null) return;
-            float scale = ScaleFor(_lastSafeArea.width, _lastSafeArea.height, Screen.dpi);
-            SetScale(scale);
-            SetInsets(new Vector4(Screen.height - _lastSafeArea.yMax, Screen.width - _lastSafeArea.xMax, _lastSafeArea.yMin, _lastSafeArea.xMin) / scale);
+            SetLayout(_lastSafeArea.width, _lastSafeArea.height, Screen.dpi);
+            SetInsets(new Vector4(Screen.height - _lastSafeArea.yMax, Screen.width - _lastSafeArea.xMax, _lastSafeArea.yMin, _lastSafeArea.xMin) / _panel.scale);
         }
+
+        /// <summary>Rotating only changes styles, never the screen on show, so a match, an open menu and a selection all survive it.</summary>
+        internal void SetLayout(float width, float height, float dpi)
+        {
+            _panel.scaleMode = PanelScaleMode.ConstantPixelSize;
+            _panel.scale = ScaleFor(width, height, dpi);
+            _root.EnableInClassList("wide", IsWide(width, height));
+        }
+
+        private static bool IsWide(float width, float height) => width > height;
 
         /// <summary>Space in dp taken by system bars and cutouts, in the order top, right, bottom, left.</summary>
         internal void SetInsets(Vector4 insets)
@@ -377,17 +387,14 @@ namespace Bhabhi.UI
         private void FitBottom() =>
             _safe.style.paddingBottom = Mathf.Max(_insets.z, _keyboardHeight / _panel.scale);
 
+        /// <summary>Uses real dp, shrunk on very small screens so the layout always has its minimum size, and enlarged to fill tablets.</summary>
         internal static float ScaleFor(float width, float height, float dpi)
         {
+            Vector2 minimum = IsWide(width, height) ? WideMinimumDp : PortraitMinimumDp;
+            Vector2 content = IsWide(width, height) ? WideContentDp : PortraitContentDp;
             float real = Mathf.Max(1, dpi / BaselineDpi);
-            float filling = Mathf.Min(width / ContentWidthDp, height / ContentHeightDp);
-            return Mathf.Min(Mathf.Max(real, filling), Mathf.Min(width / MinimumWidthDp, height / MinimumHeightDp));
-        }
-
-        internal void SetScale(float scale)
-        {
-            _panel.scaleMode = PanelScaleMode.ConstantPixelSize;
-            _panel.scale = scale;
+            float filling = Mathf.Min(width / content.x, height / content.y);
+            return Mathf.Min(Mathf.Max(real, filling), Mathf.Min(width / minimum.x, height / minimum.y));
         }
 
         /// <summary>Unsupported system languages fall back to English.</summary>
