@@ -64,6 +64,9 @@ class FakePlay(BaseHTTPRequestHandler):
 
     def do_GET(self):
         kind = self.path.rsplit("/", 1)[1]
+        if self.server.outages > 0:
+            self.server.outages -= 1
+            return self.reply({"error": {"message": "The service is currently unavailable."}}, 503)
         if kind in ("bundles", "apks"):
             return self.reply({kind: [{"versionCode": code} for code in getattr(self.server, kind)]})
         if kind == "tracks":
@@ -96,7 +99,7 @@ class PlayTests(unittest.TestCase):
         self.addCleanup(self.play.shutdown)
         threading.Thread(target=self.play.serve_forever, daemon=True).start()
         self.notes = [{"language": "en-US", "text": "New"}]
-        self.play.public, self.play.allowed, self.play.deleted = self.public, True, 0
+        self.play.public, self.play.allowed, self.play.deleted, self.play.outages = self.public, True, 0, 0
         self.play.bundles, self.play.apks = [1, 121], []
         self.play.live = {"internal": [release(121, name="1.1.0", releaseNotes=self.notes, inAppUpdatePriority=2)]}
 
@@ -106,7 +109,7 @@ class PlayTests(unittest.TestCase):
             account = json.dumps({"client_email": "robot@example.test", "private_key": key or self.key, "token_uri": address + "/token"})
         outputs = Path(self.folder.name, "outputs")
         outputs.write_text("")
-        env = {**os.environ, "PLAY_API": address, "PLAY_SERVICE_ACCOUNT_JSON": account, "TRACK": track, "ACTION": action, "VERSION_CODE": code, "PERCENT": percent, "GITHUB_OUTPUT": str(outputs)}
+        env = {**os.environ, "PLAY_API": address, "PLAY_SERVICE_ACCOUNT_JSON": account, "TRACK": track, "ACTION": action, "VERSION_CODE": code, "PERCENT": percent, "GITHUB_OUTPUT": str(outputs), "PLAY_RETRY_SECONDS": "0.01"}
         env.pop("GITHUB_STEP_SUMMARY", None)
         result = subprocess.run([sys.executable, str(FOLDER / script)], env=env, capture_output=True, text=True, timeout=30)
         return result.returncode, result.stdout + result.stderr, outputs.read_text()
@@ -128,6 +131,13 @@ class PlayTests(unittest.TestCase):
             self.assertIn(f"Highest version code on Google Play: {expected - 1}", text)
             self.assertIn(f"New version code: {expected}", text)
         self.assertEqual(self.play.deleted, 4, "the edit it opened to look is thrown away")
+
+    def test_a_short_outage_at_google_is_waited_out_and_a_long_one_stops_the_run(self):
+        self.play.outages = 3
+        code, text, outputs = self.run_script("play_version.py")
+        self.assertEqual((code, outputs), (0, "highest=121\ncode=122\n"), text)
+        self.play.outages = 4
+        self.refused("Google Play refused GET bundles (503): The service is currently unavailable.", script="play_version.py")
 
     def test_no_code_is_guessed_when_google_play_cannot_be_asked(self):
         self.refused("Invalid JWT Signature", script="play_version.py", key=self.other_key)

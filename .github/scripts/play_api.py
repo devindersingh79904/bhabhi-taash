@@ -17,6 +17,7 @@ PACKAGE = "com.devinder.bhabhitaash"
 API = os.environ.get("PLAY_API", "https://androidpublisher.googleapis.com") + f"/androidpublisher/v3/applications/{PACKAGE}/edits"
 SCOPE = "https://www.googleapis.com/auth/androidpublisher"
 _token = None
+RETRY_SECONDS = float(os.environ.get("PLAY_RETRY_SECONDS", "5"))
 
 
 def fail(message):
@@ -38,21 +39,28 @@ def _sign(private_key, text):
         os.remove(path)
 
 
-def _send(request):
-    try:
-        with urllib.request.urlopen(request, timeout=60) as answer:
-            return json.loads(answer.read() or b"{}")
-    except urllib.error.HTTPError as error:
-        if request.get_method() == "GET" and error.code == 404:
-            return {}
+def _send(request, attempts=4):
+    what = request.get_method() + " " + urllib.parse.urlsplit(request.full_url).path.rsplit("/", 1)[-1]
+    for attempt in range(1, attempts + 1):
         try:
-            details = json.loads(error.read())
-            reason = details["error"]["message"] if isinstance(details.get("error"), dict) else details.get("error_description", details.get("error"))
-        except (ValueError, KeyError, TypeError, AttributeError):
-            reason = error.reason
-        fail(f"Google Play refused ({error.code}): {reason}")
-    except OSError as error:
-        fail(f"Google Play could not be reached: {error}")
+            with urllib.request.urlopen(request, timeout=60) as answer:
+                return json.loads(answer.read() or b"{}")
+        except urllib.error.HTTPError as error:
+            if request.get_method() == "GET" and error.code == 404:
+                return {}
+            try:
+                details = json.loads(error.read())
+                reason = details["error"]["message"] if isinstance(details.get("error"), dict) else details.get("error_description", details.get("error"))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                reason = error.reason
+            # Google asks to try again after a server error. Anything else will not change by itself.
+            if error.code < 500 or attempt == attempts:
+                fail(f"Google Play refused {what} ({error.code}): {reason}")
+            print(f"{what}: {error.code} {reason}. Trying again.")
+        except OSError as error:
+            if attempt == attempts:
+                fail(f"Google Play could not be reached for {what}: {error}")
+        time.sleep(RETRY_SECONDS * attempt)
 
 
 def token():
