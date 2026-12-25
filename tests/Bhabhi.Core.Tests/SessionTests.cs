@@ -213,11 +213,14 @@ namespace Bhabhi.Core.Tests
         private static bool Overlap(LayoutPoint a, LayoutPoint b, float w, float h) => Math.Abs(a.X - b.X) < w && Math.Abs(a.Y - b.Y) < h;
 
         [Test]
-        public void EveryHandCardKeepsATappableStrip([Values(328f, 358f, 760f)] float width)
+        public void EveryHandCardKeepsATappableStrip([Values(328f, 358f, 760f)] float width, [Values(2, 3, 6)] int maxRows)
         {
             for (int count = 1; count <= 48; count++)
             {
-                HandLayout layout = HandLayout.For(count, width);
+                HandLayout layout = HandLayout.For(count, width, maxRows);
+                Assert.That(layout.Rows, Is.LessThanOrEqualTo(maxRows));
+                if (layout.Rows < maxRows) Assert.That(layout.Width, Is.LessThanOrEqualTo(width + 0.01), "it scrolls only when no more rows are allowed");
+                Assert.That(layout.Positions.Max(p => p.Y) + HandLayout.CardHeight, Is.EqualTo(HandLayout.HeightOf(layout.Rows)));
                 Assert.That(layout.Positions, Has.Count.EqualTo(count));
                 foreach (IGrouping<float, LayoutPoint> row in layout.Positions.GroupBy(p => p.Y))
                 {

@@ -30,6 +30,10 @@ namespace Bhabhi.UI.Screens
         private const float SeatHalfHeight = 42;
         private const float TrickHalfWidth = 24;
         private const float TrickHalfHeight = 34;
+        private const float RaisedCardSpace = 22;
+        private const float HandBottomSpace = 2;
+        private const float ChipsHeight = 52;
+        private const float ShortestTable = 260;
 
         private readonly GameSession _session;
         private readonly int[] _counts;
@@ -37,6 +41,7 @@ namespace Bhabhi.UI.Screens
         private readonly SeatView[] _seatViews;
         private readonly List<(int seat, CardView view)> _trick = new List<(int, CardView)>();
         private readonly List<CardView> _handViews = new List<CardView>();
+        private readonly List<(int seat, Card card)> _lastTrick = new List<(int, Card)>();
 
         private VisualElement _screen;
         private VisualElement _table;
@@ -47,15 +52,16 @@ namespace Bhabhi.UI.Screens
         private ScrollView _hand;
         private Label _status;
         private Label _hint;
-        private Label _waste;
+        private Button _waste;
+        private Button _last;
         private Button _play;
-        private Button _take;
         private Coroutine _loop;
         private CardView _selected;
         private Label _mine;
         private float _playedSeconds;
         private int _viewer;
         private int _wasteCount;
+        private int _lastTaker;
         private bool _finished;
         private bool _dealing = true;
 
@@ -83,22 +89,22 @@ namespace Bhabhi.UI.Screens
         {
             _status = Ui.Text(string.Empty, "heading grow center");
             _hint = Ui.Text(string.Empty, "hint body");
-            _waste = Ui.Text(string.Empty, "waste");
+            _waste = Ui.Button(string.Empty, "waste", ShowLastTrick);
+            _last = Ui.Button(string.Empty, "last-trick", ShowLastTrick);
             _mine = Ui.Text(string.Empty, "header-spacer caption center mine");
-            _table = Ui.Box("table", new TableFelt(App), _waste);
+            _table = Ui.Box("table", new TableFelt(App), _last, _waste);
             _table.RegisterCallback<GeometryChangedEvent>(_ => PlaceSeats());
             for (int i = 0; i < _seatViews.Length; i++)
             {
                 int seat = i;
-                _seatViews[i] = new SeatView(Avatar(_session.Seats[i].Name, i == 0 ? App.Data.Profile.Avatar : i), _session.Seats[i].Name);
+                _seatViews[i] = new SeatView(Avatar(_session.Seats[i].Name, i == 0 ? App.Data.Profile.Avatar : i), _session.Seats[i].Name, () => AskTake(seat));
                 AddLongPress(_seatViews[i], () => AskTake(seat));
                 _table.Add(_seatViews[i]);
             }
             foreach (PlayedCard played in _session.Engine.Trick) AddTrickCard(played.Seat, played.Card);
 
             _play = Ui.Button(T("play"), "btn-primary play", PlaySelected);
-            _take = Ui.Button(T("takeLeft"), "btn-secondary btn-small", () => AskTake(_session.Engine.NextActive(_session.Engine.CurrentSeat)));
-            _actions = Ui.Box("actions", _play, _take);
+            _actions = Ui.Box("actions", _play);
             _chips = Ui.Box("chips");
             _hand = new ScrollView(ScrollViewMode.Horizontal) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, verticalScrollerVisibility = ScrollerVisibility.Hidden };
             _hand.AddToClassList("hand");
@@ -263,6 +269,7 @@ namespace Bhabhi.UI.Screens
                     break;
                 case GameEventKind.TrickClean:
                     yield return Wait(TrickPauseSeconds * 0.7f);
+                    RememberTrick(-1);
                     yield return SweepTrick(WastePoint());
                     _wasteCount += e.Count;
                     break;
@@ -270,6 +277,7 @@ namespace Bhabhi.UI.Screens
                     App.Sounds.Play(Sound.Thulla);
                     App.Haptics.Thud();
                     yield return Banner(T("thulla", name, e.Count), "banner-thulla", TrickPauseSeconds + 0.4f);
+                    RememberTrick(e.Seat);
                     yield return SweepTrick(SeatPoint(e.Seat));
                     _counts[e.Seat] += e.Count;
                     if (e.Seat == _session.VisibleSeat) RefreshHand();
@@ -328,6 +336,7 @@ namespace Bhabhi.UI.Screens
             var view = new CardView(card, Settings.FourColorDeck, "trick-card") { pickingMode = PickingMode.Ignore };
             _trick.Add((seat, view));
             _table.Add(view);
+            ShowLastTrickOnTable();
             return view;
         }
 
@@ -335,6 +344,45 @@ namespace Bhabhi.UI.Screens
         private void StackTrick()
         {
             foreach ((int _, CardView placed) in _trick.OrderBy(t => TrickPoint(t.seat).y)) placed.BringToFront();
+        }
+
+        /// <summary>Kept for the player who looked away. These cards were face up on the table, so nothing secret is shown.</summary>
+        private void RememberTrick(int taker)
+        {
+            _lastTaker = taker;
+            _lastTrick.Clear();
+            _lastTrick.AddRange(_trick.Select(t => (t.seat, t.view.Card)));
+        }
+
+        /// <summary>While the table is empty its centre shows the last trick, small and dimmed.</summary>
+        private void ShowLastTrickOnTable()
+        {
+            bool show = !_dealing && _trick.Count == 0 && _lastTrick.Count > 0;
+            _last.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            _waste.SetEnabled(_lastTrick.Count > 0);
+            if (!show) return;
+            _last.Clear();
+            _last.Add(Ui.Text(T("lastTrick"), "caption center"));
+            VisualElement cards = Ui.Box("row");
+            foreach ((int _, Card card) in _lastTrick) cards.Add(new CardView(card, Settings.FourColorDeck, "recap-card") { pickingMode = PickingMode.Ignore });
+            cards.pickingMode = PickingMode.Ignore;
+            _last.Add(cards);
+        }
+
+        private void ShowLastTrick()
+        {
+            if (Paused || _dealing || _lastTrick.Count == 0 || _session.Phase == SessionPhase.PrivacyShield) return;
+            VisualElement overlay = Ui.Box("overlay");
+            overlay.name = "dialog";
+            VisualElement cards = Ui.Box("last-cards");
+            foreach ((int seat, Card card) in _lastTrick)
+                cards.Add(Ui.Box("last-card", new CardView(card, Settings.FourColorDeck, "recap-card"), Ui.Text(_session.Seats[seat].Name, "caption center mine")));
+            overlay.Add(Ui.Box("panel dialog",
+                Ui.Text(T("lastTrick"), "heading"),
+                Ui.Text(_lastTaker < 0 ? T("lastClean") : T("lastThulla", _session.Seats[_lastTaker].Name), "body gap"),
+                cards,
+                Ui.Button(T("close"), "btn-primary", overlay.RemoveFromHierarchy)));
+            App.AddOverlay(overlay);
         }
 
         private IEnumerator SweepTrick(Vector2 target)
@@ -414,6 +462,8 @@ namespace Bhabhi.UI.Screens
             }
             foreach ((int seat, CardView view) in _trick) PutCard(view, TrickPoint(seat));
             StackTrick();
+            _last.style.left = Table.Centre.x;
+            _last.style.top = Table.Centre.y;
             ShowMyStatus();
         }
 
@@ -441,7 +491,9 @@ namespace Bhabhi.UI.Screens
             _status.text = engine.IsOver ? string.Empty : mine || (!_session.IsPassAndPlay && turn == _viewer) ? T("yourTurn") : T("turnOf", _session.Seats[turn].Name);
             _hint.text = mine ? Hint(engine, turn) : string.Empty;
             _play.SetEnabled(mine && _selected != null);
-            _take.style.display = mine && engine.ValidateTakeFromLeft(turn) == MoveError.None ? DisplayStyle.Flex : DisplayStyle.None;
+            int left = mine && engine.ValidateTakeFromLeft(turn) == MoveError.None ? engine.NextActive(turn) : -1;
+            for (int i = 0; i < _seatViews.Length; i++) _seatViews[i].OfferTake(i == left);
+            ShowLastTrickOnTable();
             foreach (string side in new[] { "left", "center", "right" }) _actions.EnableInClassList("actions-" + side, Settings.Handedness.ToString().ToLowerInvariant() == side);
         }
 
@@ -479,17 +531,20 @@ namespace Bhabhi.UI.Screens
             if (cards.Count == 0 || float.IsNaN(width) || width <= 0) return;
 
             const float margin = 16;
-            HandLayout layout = HandLayout.For(cards.Count, width - 2 * margin);
+            HandLayout layout = HandLayout.For(cards.Count, width - 2 * margin, MostRows(0));
             bool scrolls = layout.Width > width - 2 * margin;
+            if (scrolls) layout = HandLayout.For(cards.Count, width - 2 * margin, MostRows(ChipsHeight));
             float left = scrolls ? margin : (width - layout.Width) / 2;
             VisualElement content = Ui.Box("hand-content");
+            // Never lower than two rows, so the table does not change size as an ordinary hand shrinks.
+            _hand.style.height = content.style.height = RaisedCardSpace + HandLayout.HeightOf(Math.Max(2, layout.Rows)) + HandBottomSpace;
             content.style.width = Mathf.Max(width, layout.Width + 2 * margin);
             bool mine = _session.Phase == SessionPhase.HumanTurn;
             for (int i = 0; i < cards.Count; i++)
             {
                 var view = new CardView(cards[i], Settings.FourColorDeck, "hand-card");
                 view.style.left = left + layout.Positions[i].X;
-                view.style.top = 22 + layout.Positions[i].Y;
+                view.style.top = RaisedCardSpace + layout.Positions[i].Y;
                 bool legal = !mine || _session.Engine.ValidatePlay(seat, cards[i]) == MoveError.None;
                 view.EnableInClassList("hand-card-off", Settings.ShowLegalCards && !legal);
                 view.EnableInClassList("hand-card-legal", Settings.ShowLegalCards && mine && legal);
@@ -499,6 +554,16 @@ namespace Bhabhi.UI.Screens
             }
             _hand.Add(content);
             if (scrolls) AddSuitChips(cards);
+        }
+
+        /// <summary>How many rows of cards fit once everything else on the page has its space.</summary>
+        private int MostRows(float reserved)
+        {
+            bool wide = _table.resolvedStyle.position == Position.Absolute;
+            float used = _screen.resolvedStyle.paddingTop + _screen.resolvedStyle.paddingBottom + _screen.Q(className: "game-bar").layout.height
+                + _hint.resolvedStyle.minHeight.value + _actions.layout.height + _actions.resolvedStyle.marginTop + _actions.resolvedStyle.marginBottom;
+            float free = _screen.layout.height - used - reserved - (wide ? 0 : ShortestTable) - RaisedCardSpace - HandBottomSpace - HandLayout.CardHeight;
+            return Math.Max(2, 1 + Mathf.FloorToInt((free + 0.5f) / HandLayout.RowOffset));
         }
 
         private void AddSuitChips(IReadOnlyList<Card> cards)
@@ -640,7 +705,6 @@ namespace Bhabhi.UI.Screens
             _pauseMenu.RemoveFromHierarchy();
             _pauseMenu = null;
             _play.text = T("play");
-            _take.text = T("takeLeft");
             _screen.Q(className: "game-bar").Q<Button>().text = T("menu");
             _table.Q<TableFelt>().MarkDirtyRepaint();
             RefreshSeats();
@@ -678,12 +742,18 @@ namespace Bhabhi.UI.Screens
             private readonly Label _info;
             private readonly Face _reaction = new Face();
 
-            public SeatView(VisualElement avatar, string name)
+            private readonly Button _take;
+
+            public SeatView(VisualElement avatar, string name, Action onTake)
             {
                 _info = Ui.Text(string.Empty, "seat-info");
-                this.With("seat", avatar, Ui.Text(name, "seat-name"), _info);
-                Add(_reaction);
+                _take = Ui.Button(string.Empty, "take", onTake).With(string.Empty, new TakeIcon());
+                this.With("seat", avatar, Ui.Text(name, "seat-name"), _info, _reaction, _take);
+                OfferTake(false);
             }
+
+            /// <summary>Marks the player whose cards can be taken now. Holding the seat does the same as the icon.</summary>
+            public void OfferTake(bool offer) => _take.style.display = offer ? DisplayStyle.Flex : DisplayStyle.None;
 
             public void Show(string info, bool safe)
             {
@@ -692,6 +762,38 @@ namespace Bhabhi.UI.Screens
             }
 
             public void React(Reaction reaction) => _reaction.Show(reaction);
+        }
+
+        /// <summary>An arrow into a tray: take these cards.</summary>
+        private sealed class TakeIcon : VisualElement
+        {
+            public TakeIcon()
+            {
+                pickingMode = PickingMode.Ignore;
+                AddToClassList("take-icon");
+                generateVisualContent += Draw;
+            }
+
+            private void Draw(MeshGenerationContext context)
+            {
+                Vector2 c = contentRect.center;
+                float u = contentRect.width / 28;
+                Painter2D p = context.painter2D;
+                p.strokeColor = new Color32(0x07, 0x24, 0x16, 255);
+                p.lineWidth = 2.4f * u;
+                p.lineCap = LineCap.Round;
+                p.lineJoin = LineJoin.Round;
+                void Line(params (float x, float y)[] points)
+                {
+                    p.BeginPath();
+                    p.MoveTo(c + new Vector2(points[0].x, points[0].y) * u);
+                    foreach ((float x, float y) in points.Skip(1)) p.LineTo(c + new Vector2(x, y) * u);
+                    p.Stroke();
+                }
+                Line((0, -7), (0, 2.5f));
+                Line((-3.8f, -1), (0, 2.8f), (3.8f, -1));
+                Line((-6.5f, 3), (-6.5f, 6.5f), (6.5f, 6.5f), (6.5f, 3));
+            }
         }
 
         /// <summary>A drawn emoji-style face that shows for a moment beside a bot.</summary>

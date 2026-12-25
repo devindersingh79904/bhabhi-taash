@@ -95,10 +95,20 @@
 .seat-info { font-size: 12px; margin-top: 1px; padding: 0 5px; border-radius: 8px; background-color: rgba(3,20,12,0.85); color: #E4EAE6; -unity-text-align: middle-center; }
 .seat-turn .avatar { border-color: #F5C443; scale: 1.1 1.1; }
 .seat-turn .seat-name { color: #F5C443; }
-.seat-safe .avatar { opacity: 0.55; }
+.seat-safe .avatar, .seat-safe .seat-name { opacity: 0.4; }
 .seat-safe .seat-info { color: #F5C443; -unity-font-definition: resource("Fonts/Poppins-Bold"); }
+/* The circle is 28dp; the button around it is a full 48dp target. */
+.btn.take { position: absolute; left: -4px; top: -12px; width: 48px; height: 48px; padding: 0; align-items: center; justify-content: center; background-color: rgba(0,0,0,0); }
+.take-icon { width: 28px; height: 28px; border-radius: 14px; background-color: #F5C443; }
 .face { position: absolute; width: 28px; height: 28px; right: 4px; top: -4px; }
-.waste { position: absolute; right: 12px; top: 4px; background-color: rgba(0,0,0,0.5); border-radius: 10px; padding: 4px 10px; font-size: 13px; }
+.btn.waste { position: absolute; right: 8px; top: 0; height: 48px; padding: 0 10px; background-color: rgba(0,0,0,0); font-size: 13px; -unity-font-definition: resource("Fonts/Poppins-Regular"); }
+.btn.waste:disabled { opacity: 1; }
+.btn.last-trick { position: absolute; translate: -50% -50%; height: auto; padding: 0 6px 4px 20px; background-color: rgba(0,0,0,0); opacity: 0.6; align-items: center; }
+.last-trick > .caption { margin-left: -14px; }
+.last-trick .card.recap-card { margin: 0 0 0 -14px; }
+.last-cards { flex-direction: row; flex-wrap: wrap; justify-content: center; margin-bottom: 12px; flex-shrink: 0; }
+.last-card { width: 72px; align-items: center; margin-bottom: 6px; }
+.last-card > .mine { width: 72px; }
 .banner { position: absolute; left: 8px; right: 8px; bottom: -22px; background-color: #F5C443; color: #072416; border-radius: 16px; padding: 10px 14px; font-size: 16px; -unity-font-definition: resource("Fonts/Poppins-Bold"); -unity-text-align: middle-center; white-space: normal; }
 .banner-thulla { background-color: #991B1B; color: #FFFDF8; }
 .hint { min-height: 24px; -unity-text-align: middle-center; padding: 0 12px; flex-shrink: 0; }
@@ -108,12 +118,12 @@
 .actions-center { justify-content: center; }
 .actions > .btn { margin: 0 4px; }
 .play { min-width: 128px; }
+.btn.play:disabled { opacity: 1; background-color: rgba(255,253,248,0.08); border-color: rgba(255,253,248,0.22); color: #93A59B; }
 .chips { flex-direction: row; justify-content: center; flex-shrink: 0; height: 48px; margin-bottom: 4px; }
 .chip { height: 48px; width: 60px; margin: 0 4px; padding: 0; flex-direction: row; align-items: center; justify-content: center; background-color: #FFFDF8; }
 .chip-suit { width: 15px; height: 15px; margin-right: 5px; }
 .chip-text { color: #111827; font-size: 15px; margin: 0; padding: 0; }
 .hand { height: 168px; flex-shrink: 0; }
-.hand-content { height: 168px; }
 
 .result-row { flex-direction: row; align-items: center; min-height: 56px; padding: 4px 10px; border-radius: 14px; margin-bottom: 6px; background-color: rgba(255,253,248,0.06); }
 .result-row-lost { background-color: #5F1717; }
@@ -147,7 +157,10 @@
 .wide .pause > .btn-secondary { width: 48.5%; }
 .wide .shield-body { max-width: 640px; }
 .wide .shield-body .gap { margin-top: 4px; margin-bottom: 4px; }
-.wide .game { padding: 4px 0 4px 50%; }
+.wide .game { padding: 2px 0 2px 50%; }
+.wide .actions { height: 48px; margin-top: 0; margin-bottom: 0; }
+.wide .actions > .btn { height: 48px; min-height: 48px; padding-top: 0; padding-bottom: 0; }
 .wide .table { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; }
-.wide .hint { flex-grow: 1; }
+.wide .hint { flex-grow: 1; min-height: 20px; }
+.wide .chips { margin-bottom: 0; }
 .wide .banner { bottom: 4px; }

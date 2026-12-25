@@ -116,6 +116,20 @@ namespace Bhabhi.PlayTests
             yield return Frames(4);
         }
 
+        /// <summary>Every card is fully on screen, or can be brought there by scrolling sideways.</summary>
+        private void AssertHandReachable()
+        {
+            var scroll = _app.Root.Q<ScrollView>(className: "hand");
+            Rect view = scroll.worldBound;
+            foreach (VisualElement card in Hand())
+            {
+                scroll.scrollOffset = new Vector2(card.layout.xMax - view.width, 0);
+                Rect bounds = card.worldBound;
+                Assert.That(bounds.yMin >= view.yMin - 0.5f && bounds.yMax <= view.yMax + 0.5f && view.yMax <= _app.Root.worldBound.yMax + 0.5f, Is.True, $"{bounds} is cut off by {view}");
+            }
+            scroll.scrollOffset = Vector2.zero;
+        }
+
         private void AssertTextFits(string screen)
         {
             foreach (TextElement text in _app.Root.Query<TextElement>().ToList())
@@ -244,6 +258,7 @@ namespace Bhabhi.PlayTests
             yield return Until(() => _app.Root.Query(className: "hand-card").ToList().Count == Session.Engine.HandOf(0).Count);
             Assert.That(Session.Engine.HandOf(0).Count, Is.GreaterThan(35));
             yield return Capture($"huge-hand-{width}");
+            AssertHandReachable();
         }
 
         [UnityTest]
@@ -365,6 +380,67 @@ namespace Bhabhi.PlayTests
             Button ready = _app.Root.Q("shield").Q<Button>();
             foreach (VisualElement child in ready.parent.Children())
                 Assert.That(child.worldBound.yMin >= 0 && child.worldBound.yMax <= _app.Root.worldBound.yMax, Is.True, "cut off");
+        }
+
+        [UnityTest]
+        public IEnumerator TwentyCardsAreAllInView([Values(390, 844)] int width)
+        {
+            yield return Launch(width, HeightFor(width), 0.02f);
+            yield return StartGame("HBBBB", FirstSeedWhereHumanLeads(5));
+            Assert.That(Session.TakeFromLeft(), Is.EqualTo(MoveError.None));
+            yield return Until(() => Session.Phase == SessionPhase.HumanTurn && Hand().Count == Session.Engine.HandOf(0).Count);
+            yield return Capture($"twenty-cards-{width}");
+            Assert.That(Hand().Count, Is.GreaterThanOrEqualTo(20));
+            foreach (VisualElement card in Hand())
+                Assert.That(card.worldBound.xMin >= 0 && card.worldBound.xMax <= width + 0.5f && card.worldBound.yMax <= HeightFor(width) + 0.5f, Is.True, "a card is cut off");
+        }
+
+        [UnityTest]
+        public IEnumerator TheTakeIconShowsOnlyOnThePlayerOnTheLeftAndAsksFirst()
+        {
+            yield return Launch(waitScale: 0.02f);
+            yield return StartGame("HBBB", FirstSeedWhereHumanLeads(4));
+            yield return Until(() => Hand().Count == 13);
+            List<VisualElement> seats = _app.Root.Query(className: "seat").ToList();
+            Assert.That(seats.Select(s => s.Q<Button>(className: "take").resolvedStyle.display), Is.EqualTo(new[] { DisplayStyle.None, DisplayStyle.Flex, DisplayStyle.None, DisplayStyle.None }));
+            Rect icon = seats[1].Q<Button>(className: "take").worldBound;
+            Assert.That((icon.width, icon.height), Is.EqualTo((48f, 48f)));
+            Assert.That(icon.xMin, Is.GreaterThanOrEqualTo(0));
+            yield return Capture("take-icon");
+            Press(seats[1].Q<Button>(className: "take"));
+            Assert.That((_app.Root.Q("dialog") != null, Session.Engine.HandOf(0).Count), Is.EqualTo((true, 13)), "it asks, nothing is taken yet");
+            _app.Back();
+            Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+            yield return Frames(3);
+            Assert.That(seats.All(s => s.Q<Button>(className: "take").resolvedStyle.display == DisplayStyle.None), Is.True, "gone after leading");
+        }
+
+        [UnityTest]
+        public IEnumerator TheLastTrickCanBeSeenAgainAndChangesNothing([Values(390, 844)] int width)
+        {
+            yield return Launch(width, HeightFor(width), 0.02f);
+            yield return StartGame("HBBBBB", 11);
+            var shown = new List<string>();
+            float end = Time.realtimeSinceStartup + 40;
+            while (_app.Root.Q(className: "last-trick").resolvedStyle.display == DisplayStyle.None || Session.Phase != SessionPhase.HumanTurn)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(end), "the player never led again");
+                List<string> now = _app.Root.Query<CardView>(className: "trick-card").ToList().Select(c => c.Card.ToDisplayString()).ToList();
+                if (now.Count > 0) shown = now;
+                if (Session.Phase == SessionPhase.HumanTurn && Session.Engine.Trick.Count > 0) Session.PlayCard(Session.Engine.LegalCards(0)[0]);
+                yield return null;
+            }
+            yield return Capture($"last-trick-table-{width}");
+            string before = Cards(Session);
+            Press(_app.Root.Q<Button>(className: "last-trick"));
+            yield return Capture($"last-trick-{width}");
+            Assert.That(_app.Root.Q("dialog").Query<CardView>().ToList().Select(c => c.Card.ToDisplayString()), Is.EquivalentTo(shown));
+            Press(_app.Root.Q("dialog").Q<Button>());
+            Assert.That((_app.Root.Q("dialog"), Cards(Session)), Is.EqualTo(((VisualElement)null, before)));
+            Press(_app.Root.Q<Button>(className: "waste"));
+            Assert.That(_app.Root.Q("dialog"), Is.Not.Null, "the waste count opens it too");
+            _app.Back();
+            Assert.That(_app.Root.Q("dialog"), Is.Null);
         }
 
         [UnityTest]

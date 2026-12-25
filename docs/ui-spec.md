@@ -10,6 +10,7 @@ Images are in `artifacts/design/new/`. IDs are screens in Stitch project `105999
 | Family setup | `family-setup.png` | `5e484f3a65214254992068357acc6d94` |
 | Game table | `game.png` | `1f4018ccb0b04315afb956934d562e3b` |
 | Game table, landscape | `game-landscape.png` | `d95cbda783b54823953483017740898b` |
+| Game table, 21 cards | `game-table-24.png` | `14c47d178179462598cc99f397441de8` |
 | Pause menu | `pause-menu.png` | `9907854df72b471eb3bbdf5e9e30e5af` |
 | Exit question | `exit-confirm.png` | `e1ab8f9942e54c7c9d624d34ebbaf552` |
 | Take from left | `game-take-from-left-modal.png` | `9df372ca3309483eadbd497a33f07812` |
@@ -34,11 +35,14 @@ Title, profile card (name, winning percentage, points), Play Solo, Family / Frie
 ## Game table
 - Seats sit on the oval, clockwise, local player at the bottom. The left neighbour is the next active seat clockwise.
 - The trick fans out around the centre and must not cover a seat or name. The waste pile sits in the top-right corner of the table area, outside the oval.
-- Hand sorted ♠ ♥ ♦ ♣, high to low. `HandLayout` uses one row when every card keeps a 48dp strip, otherwise two staggered rows, which scroll when too wide. Suit-jump chips show when it scrolls.
+- Hand sorted ♠ ♥ ♦ ♣, high to low. `HandLayout` uses as few overlapping rows as keep a 48dp strip for every card, and as many rows as the page has room for. Only a hand too big even for that scrolls sideways, with suit-jump chips above it.
 - Tap selects, a second tap or Play confirms. Input is locked while events animate.
 - When the table is too short for a full oval, the local player's own seat is hidden to keep the trick clear of the seats, and the top bar shows their name and card count instead.
 - Hint line above the hand: "Follow ♠", or "Void: any card is a thulla".
-- Long-press the left neighbour before leading, or press the "Take from left" button, opens the take-from-left dialog. Releasing early or dragging off cancels. An ineligible press shows the reason.
+- Before leading, the left neighbour carries a small gold take icon (28dp circle, 48dp target). Tapping it, or holding that seat, opens the take-from-left dialog. Releasing early or dragging off cancels. An ineligible press shows the reason.
+- Play is grey with an outline until a card is selected, then gold.
+- A safe player's avatar and name fade; the gold "SAFE #N" label stays readable.
+- While no card is on the table, its centre shows the last trick, small and dimmed. Tapping it, or the waste count at any time, opens "Last trick": each card with its player and what happened to the cards. A resumed match has none until its next trick ends.
 - Banners: Thulla, SAFE #N. Bots show a reaction icon only.
 
 ## Pause menu

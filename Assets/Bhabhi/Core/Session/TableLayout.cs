@@ -52,7 +52,7 @@ namespace Bhabhi.Core.Session
         private static LayoutPoint P(float x, float y) => new LayoutPoint(x, y);
     }
 
-    /// <summary>Positions for the hand: one row when it fits, otherwise two staggered rows that scroll if needed.</summary>
+    /// <summary>Positions for the hand: as few overlapping rows as fit the width, which scroll only when even the most rows allowed are too wide.</summary>
     public sealed class HandLayout
     {
         public const float CardWidth = 64;
@@ -75,20 +75,23 @@ namespace Bhabhi.Core.Session
 
         public int Rows { get; }
 
-        public static HandLayout For(int count, float available)
+        /// <summary>Height of that many rows, without the space above for a raised card.</summary>
+        public static float HeightOf(int rows) => CardHeight + (rows - 1) * RowOffset;
+
+        public static HandLayout For(int count, float available, int maxRows)
         {
             if (count <= 0) return new HandLayout(Array.Empty<LayoutPoint>(), 0, 0);
-            int rows = RowWidth(count, MinStep) <= available ? 1 : 2;
-            int firstRow = rows == 1 ? count : (count + 1) / 2;
-            float step = firstRow == 1 ? 0 : Math.Min(CardWidth + 4, Math.Max(MinStep, (available - CardWidth) / (firstRow - 1)));
-            float content = RowWidth(firstRow, step);
+            int rows = 1;
+            while (rows < maxRows && RowWidth(PerRow(count, rows), MinStep) > available) rows++;
+            int perRow = PerRow(count, rows);
+            float step = perRow == 1 ? 0 : Math.Min(CardWidth + 4, Math.Max(MinStep, (available - CardWidth) / (perRow - 1)));
+            float content = RowWidth(perRow, step);
             var positions = new LayoutPoint[count];
             for (int i = 0; i < count; i++)
             {
-                bool second = i >= firstRow;
-                int column = second ? i - firstRow : i;
-                float inset = second ? (content - RowWidth(count - firstRow, step)) / 2 : 0;
-                positions[i] = new LayoutPoint(inset + column * step, second ? RowOffset : 0);
+                int row = i / perRow;
+                float inset = (content - RowWidth(Math.Min(perRow, count - row * perRow), step)) / 2;
+                positions[i] = new LayoutPoint(inset + i % perRow * step, row * RowOffset);
             }
             return new HandLayout(positions, content, rows);
         }
@@ -96,6 +99,8 @@ namespace Bhabhi.Core.Session
         /// <summary>Spades, hearts, diamonds, clubs; high to low inside each suit.</summary>
         public static IReadOnlyList<Card> Sort(IEnumerable<Card> hand) =>
             hand.OrderBy(c => c.Suit).ThenByDescending(c => c.RankValue).ToList();
+
+        private static int PerRow(int count, int rows) => (count + rows - 1) / rows;
 
         private static float RowWidth(int cards, float step) => cards == 0 ? 0 : (cards - 1) * step + CardWidth;
     }
