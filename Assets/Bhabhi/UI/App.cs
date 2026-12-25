@@ -27,6 +27,8 @@ namespace Bhabhi.UI
         private const float ContentWidthDp = 560;
         private const float ContentHeightDp = 800;
         private const float BaselineDpi = 160;
+        private const float DialogMarginDp = 24;
+        private const float SheetMarginDp = 16;
         private const float KeyboardClosingSeconds = 0.4f;
 
         private static readonly Color32[] AvatarColours =
@@ -47,6 +49,7 @@ namespace Bhabhi.UI
         private int _dealer;
         private bool _firstSeatIsProfile;
         private Rect _lastSafeArea;
+        private Vector4 _insets;
         private Vector2Int _lastSize;
         private float _keyboardHeight;
         private float _keyboardSeen = float.NegativeInfinity;
@@ -59,6 +62,9 @@ namespace Bhabhi.UI
 
         /// <summary>Pixels covered by the on-screen keyboard (replaced by automated tests).</summary>
         internal static Func<float> KeyboardHeight { get; set; } = OnScreenKeyboard.Height;
+
+        /// <summary>Closes the app (replaced by automated tests).</summary>
+        internal static Action Quit { get; set; } = Application.Quit;
 
         /// <summary>Shortens pauses in automated tests.</summary>
         internal static float WaitScale { get; set; } = 1;
@@ -150,8 +156,8 @@ namespace Bhabhi.UI
 
         public void Back()
         {
-            VisualElement dialog = _root.Q("dialog");
-            if (dialog != null) dialog.RemoveFromHierarchy();
+            VisualElement top = _root.Query("dialog").Last();
+            if (top != null) top.RemoveFromHierarchy();
             else _screen.OnBack();
         }
 
@@ -209,7 +215,7 @@ namespace Bhabhi.UI
             }
             string where = Strings.Get(saved.IsPassAndPlay ? "resumeFamily" : "resumeSolo", saved.Engine.TrickNumber);
             string cost = Strings.Get(!saved.IsPassAndPlay && saved.Engine.IsActive(0) ? "resumeCost" : "resumeEnds");
-            Ui.Dialog(_root, Strings.Get("resumeTitle"), where + " " + cost, Strings.Get("resumeYes"), "btn-primary", ResumeMatch, Strings.Get("newGame"), () => ShowSetup(family));
+            Ui.Dialog(this, Strings.Get("resumeTitle"), where + " " + cost, Strings.Get("resumeYes"), "btn-primary", ResumeMatch, Strings.Get("newGame"), () => ShowSetup(family));
         }
 
         /// <summary>Continues the unfinished match exactly where it stopped.</summary>
@@ -328,6 +334,22 @@ namespace Bhabhi.UI
             if (!(screen is GameScreen)) SetSecure(false);
         }
 
+        /// <summary>Shows a menu or question over the whole screen, system bars included, with its content inside the safe area.</summary>
+        internal void AddOverlay(VisualElement overlay)
+        {
+            _root.Add(overlay);
+            FitOverlay(overlay);
+        }
+
+        private void FitOverlay(VisualElement overlay)
+        {
+            float margin = overlay.ClassListContains("sheet") ? SheetMarginDp : DialogMarginDp;
+            overlay.style.paddingTop = _insets.x + margin;
+            overlay.style.paddingRight = _insets.y + margin;
+            overlay.style.paddingBottom = _insets.z + margin;
+            overlay.style.paddingLeft = _insets.w + margin;
+        }
+
         /// <summary>Uses real dp, shrunk on very small screens so the layout always has 360x640dp, and enlarged to fill tablets.</summary>
         private void FitScreen()
         {
@@ -336,15 +358,24 @@ namespace Bhabhi.UI
             if (CaptureTarget != null) return;
             float scale = ScaleFor(_lastSafeArea.width, _lastSafeArea.height, Screen.dpi);
             SetScale(scale);
-            _safe.style.paddingTop = (Screen.height - _lastSafeArea.yMax) / scale;
+            SetInsets(new Vector4(Screen.height - _lastSafeArea.yMax, Screen.width - _lastSafeArea.xMax, _lastSafeArea.yMin, _lastSafeArea.xMin) / scale);
+        }
+
+        /// <summary>Space in dp taken by system bars and cutouts, in the order top, right, bottom, left.</summary>
+        internal void SetInsets(Vector4 insets)
+        {
+            _insets = insets;
+            _safe.style.paddingTop = insets.x;
+            _safe.style.paddingRight = insets.y;
+            _safe.style.paddingLeft = insets.w;
             FitBottom();
-            _safe.style.paddingLeft = _lastSafeArea.xMin / scale;
-            _safe.style.paddingRight = (Screen.width - _lastSafeArea.xMax) / scale;
+            foreach (VisualElement child in _root.Children())
+                if (child.ClassListContains("overlay")) FitOverlay(child);
         }
 
         /// <summary>Keeps the page above the system bar, or above the keyboard while it is open.</summary>
         private void FitBottom() =>
-            _safe.style.paddingBottom = Mathf.Max(CaptureTarget != null ? 0 : _lastSafeArea.yMin, _keyboardHeight) / _panel.scale;
+            _safe.style.paddingBottom = Mathf.Max(_insets.z, _keyboardHeight / _panel.scale);
 
         internal static float ScaleFor(float width, float height, float dpi)
         {

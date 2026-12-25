@@ -45,7 +45,9 @@ namespace Bhabhi.UI.Screens
                         Ui.Button(T("settings"), "pill", App.ShowSettings))));
         }
 
-        public override void OnBack() => Application.Quit();
+        /// <summary>Back must not close the app by accident.</summary>
+        public override void OnBack() =>
+            Ui.Dialog(App, T("quitTitle"), T("quitBody"), T("stay"), "btn-primary", null, T("exit"), () => App.Quit(), "btn-danger");
     }
 
     /// <summary>Three short cards shown on first launch.</summary>
@@ -357,7 +359,7 @@ namespace Bhabhi.UI.Screens
 
         private static VisualElement Stat(string value, string label) => Ui.Box("stat", Ui.Text(value, "stat-value"), Ui.Text(label, "caption center"));
 
-        private void ConfirmReset() => Ui.Dialog(App.Root, T("resetScore"), T("resetBody"), T("reset"), "btn-danger", () =>
+        private void ConfirmReset() => Ui.Dialog(App, T("resetScore"), T("resetBody"), T("reset"), "btn-danger", () =>
         {
             App.Data.Profile.Score(_mode).Reset();
             App.Save();

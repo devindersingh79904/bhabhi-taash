@@ -55,6 +55,10 @@ Shuffle once, then a slide per dealing round. A played card slides and then land
 
 Vibration: a short tick for a card, a stronger one for your turn, a thud for a thulla, taking from the left and the end of a match. Switching sound or vibration on gives a sample at once. Both switches are in Settings and in the in-game menu.
 
+## Back button and gesture
+Back closes only the top layer, and works the same for the button and the gesture:
+question or full page -> pause menu -> match. In a match, Back opens the pause menu. Every menu page goes Home, except the privacy policy, which goes to Settings. On Home it asks "Exit Bhabhi Taash?": Stay (gold) or Exit (red). Back never answers a question with yes.
+
 ## Resume
 - The match is saved after the deal and after every move, so closing the app in any way loses nothing.
 - Play Solo or Family with an unfinished match opens "Resume your game?" with the trick number: Resume continues at once without dealing again; New game opens the setup page. Back closes the question.

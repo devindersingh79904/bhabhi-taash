@@ -1,5 +1,7 @@
 using System.Collections;
 using System.IO;
+using Bhabhi.Core.Bots;
+using Bhabhi.Core.Session;
 using Bhabhi.UI;
 using Bhabhi.UI.Screens;
 using NUnit.Framework;
@@ -7,6 +9,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 namespace Bhabhi.PlayTests
 {
@@ -41,6 +44,8 @@ namespace Bhabhi.PlayTests
             InputSystem.settings.backgroundBehavior = _background;
             InputSystem.settings.editorInputBehaviorInPlayMode = _editor;
             App.SavePathOverride = null;
+            App.Quit = Application.Quit;
+            Ui.QuestionGuardSeconds = Ui.DefaultQuestionGuardSeconds;
             App.KeyboardHeight = OnScreenKeyboard.Height;
             foreach (string suffix in new[] { "", ".bak", ".bad", ".tmp" }) File.Delete(_save + suffix);
         }
@@ -89,6 +94,57 @@ namespace Bhabhi.PlayTests
             yield return null;
             yield return Press();
             Assert.That(_app.CurrentScreen, Is.TypeOf<HomeScreen>());
+        }
+
+        [UnityTest]
+        public IEnumerator BackOnHomeAsksBeforeClosingTheApp()
+        {
+            bool closed = false;
+            App.Quit = () => closed = true;
+            Launch();
+            _app.ShowHome();
+            yield return null;
+            yield return Press();
+            Assert.That((_app.Root.Q("dialog") != null, closed), Is.EqualTo((true, false)), "it asks");
+            yield return Press();
+            Assert.That((_app.Root.Q("dialog") == null, closed), Is.EqualTo((true, false)), "back means stay");
+            yield return Press();
+            Ui.QuestionGuardSeconds = 0;
+            using (var submit = NavigationSubmitEvent.GetPooled())
+            {
+                Button exit = _app.Root.Q("dialog").Q<Button>(className: "btn-danger");
+                submit.target = exit;
+                exit.SendEvent(submit);
+            }
+            Assert.That(closed, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator BackInAMatchClosesOneLayerAtATime()
+        {
+            Launch();
+            _app.StartMatch(new[] { SeatConfig.Human("A"), SeatConfig.Computer("B", BotLevel.Easy), SeatConfig.Computer("C", BotLevel.Easy), SeatConfig.Computer("D", BotLevel.Easy) });
+            var game = (GameScreen)_app.CurrentScreen;
+            yield return null;
+            yield return Press();
+            Assert.That(_app.Root.Q("pause"), Is.Not.Null, "even while dealing");
+            foreach (string key in new[] { "rules", "settings", "restart", "home" })
+            {
+                using (var submit = NavigationSubmitEvent.GetPooled())
+                {
+                    Button button = _app.Root.Q("pause").Query<Button>().Where(b => b.text == Strings.Get(key)).First();
+                    submit.target = button;
+                    button.SendEvent(submit);
+                }
+                yield return null;
+                Assert.That(_app.Root.Q("dialog"), Is.Not.Null, key);
+                yield return Press();
+                Assert.That((_app.Root.Q("dialog") == null, _app.Root.Q("pause") != null), Is.EqualTo((true, true)), key);
+            }
+            yield return Press();
+            Assert.That(_app.Root.Q("pause"), Is.Null);
+            Assert.That(_app.CurrentScreen, Is.SameAs(game));
+            Assert.That(_app.Data.Profile.Score(Bhabhi.Core.Profile.ScoreMode.Offline).GamesPlayed, Is.Zero);
         }
 
         /// <summary>Like Android: the keyboard device appears with its first key, which goes down and up within one frame.</summary>

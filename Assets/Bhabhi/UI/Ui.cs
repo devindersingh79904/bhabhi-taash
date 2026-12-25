@@ -89,8 +89,8 @@ namespace Bhabhi.UI
             if (field != null && view.contentContainer.Contains(field)) view.ScrollTo(field);
         }
 
-        /// <summary>A modal over <paramref name="host"/>. Returns it so callers can remove it.</summary>
-        public static VisualElement Dialog(VisualElement host, string title, string body, string yes, string yesClass, Action onYes, string no, Action onNo = null, string noClass = "btn-secondary")
+        /// <summary>A question over everything else. Returns it so callers can remove it.</summary>
+        public static VisualElement Dialog(App app, string title, string body, string yes, string yesClass, Action onYes, string no, Action onNo = null, string noClass = "btn-secondary")
         {
             float opened = Time.realtimeSinceStartup;
             VisualElement overlay = Box("overlay");
@@ -100,7 +100,7 @@ namespace Bhabhi.UI
                 Text(body, "body gap"),
                 Button(yes, yesClass, () => Answer(onYes)),
                 Button(no, noClass + " dialog-no", () => Answer(onNo))));
-            host.Add(overlay);
+            app.AddOverlay(overlay);
             void Answer(Action then)
             {
                 if (overlay.parent == null || Time.realtimeSinceStartup - opened < QuestionGuardSeconds) return;

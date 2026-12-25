@@ -573,7 +573,7 @@ namespace Bhabhi.UI.Screens
             }
             string name = _session.Seats[target].Name;
             App.Haptics.Thud();
-            Ui.Dialog(App.Root, T("takeTitle", name), T("takeBody", name, _counts[target]), T("takeYes"), "btn-primary", () => _session.TakeFromLeft(), T("cancel"));
+            Ui.Dialog(App, T("takeTitle", name), T("takeBody", name, _counts[target]), T("takeYes"), "btn-primary", () => _session.TakeFromLeft(), T("cancel"));
         }
 
         // ---- Pause menu ----
@@ -589,7 +589,7 @@ namespace Bhabhi.UI.Screens
                 Ui.Button(T("restart"), "btn-secondary", AskRestart),
                 Ui.Button(T("home"), "btn-secondary", AskExit)));
             _pauseMenu.name = "pause";
-            _screen.Add(_pauseMenu);
+            App.AddOverlay(_pauseMenu);
         }
 
         private void ShowRules() => ShowSheet(T("rules"), RulesScreen.Content());
@@ -614,7 +614,7 @@ namespace Bhabhi.UI.Screens
             sheet.name = "dialog";
             sheet.Add(Ui.Header(T("back"), title, sheet.RemoveFromHierarchy));
             sheet.Add(content);
-            _screen.Add(sheet);
+            App.AddOverlay(sheet);
             return sheet;
         }
 
@@ -641,14 +641,14 @@ namespace Bhabhi.UI.Screens
         private void AskRestart()
         {
             if (App.Root.Q("dialog") != null) return;
-            Ui.Dialog(App.Root, T("restartTitle"), LeaveCost, T("restart"), "btn-danger", () => LeaveMatch(App.Restart), T("cancel"));
+            Ui.Dialog(App, T("restartTitle"), LeaveCost, T("restart"), "btn-danger", () => LeaveMatch(App.Restart), T("cancel"));
         }
 
         /// <summary>Continue game returns straight to the cards. The back button cancels, which leaves the pause menu open.</summary>
         private void AskExit()
         {
             if (App.Root.Q("dialog") != null) return;
-            Ui.Dialog(App.Root, T("exitTitle"), LeaveCost, T("continueGame"), "btn-primary", ClosePauseMenu, T("exit"), () => LeaveMatch(App.ShowHome), "btn-danger");
+            Ui.Dialog(App, T("exitTitle"), LeaveCost, T("continueGame"), "btn-primary", ClosePauseMenu, T("exit"), () => LeaveMatch(App.ShowHome), "btn-danger");
         }
 
         private void LeaveMatch(Action next)
