@@ -1482,6 +1482,57 @@ namespace Bhabhi.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator APlayerWhoCannotLoseMayEndTheGameWithACardInHand()
+        {
+            yield return Launch(360, 640, 0.02f);
+            _app.Data.Settings.ReduceMotion = true;
+            yield return StartGame("HBBB", SeedWhereTheLastCardCannotLose());
+            Button end = _app.Root.Q<Button>(className: "end");
+            float limit = Time.realtimeSinceStartup + 60;
+            while (end.resolvedStyle.display == DisplayStyle.None)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(limit));
+                Assert.That(_app.CurrentScreen, Is.InstanceOf<GameScreen>(), "the match ended before it was certain");
+                if (Session.Phase == SessionPhase.HumanTurn) PlayHigh(Session);
+                yield return null;
+            }
+            App.WaitScale = 50;
+            Assert.That((Session.HumanCannotLose, Session.Engine.HandOf(0).Count, Hand().Count), Is.EqualTo((true, 1, 1)));
+            Assert.That(_app.Root.Q<Button>(className: "suggest").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(_app.Root.Query<Label>(className: "bubble-text").ToList().Any(l => l.text == Strings.Get("sayLost")), Is.True);
+            yield return Capture("cannot-lose");
+            _app.Back();
+            Click(Strings.Get("home"));
+            Assert.That(_app.Root.Query<Label>().ToList().Any(l => l.text == Strings.Get("leaveSafe")), Is.True, "leaving now costs nothing");
+            _app.Back();
+            _app.Back();
+            Press(end);
+            Press(end);
+            Assert.That(_app.CurrentScreen, Is.InstanceOf<ResultScreen>());
+            ScoreCard score = _app.Data.Profile.Score(ScoreMode.Offline);
+            Assert.That((score.GamesPlayed, score.Escapes, score.Conceded), Is.EqualTo((1, 1, 0)));
+        }
+
+        private static void PlayHigh(GameSession s) => s.PlayCard(s.Engine.LegalCards(0).OrderByDescending(c => c.RankValue).First());
+
+        /// <summary>Plays matches without the screen to find one where the player's last card is sure to get them out.</summary>
+        private static long SeedWhereTheLastCardCannotLose()
+        {
+            for (long seed = 0; ; seed++)
+            {
+                using var session = new GameSession(new MatchSettings(4), Seats("HBBB"), new SeededRandomSource(seed));
+                while (session.Phase != SessionPhase.Over && !session.HumanCannotLose)
+                {
+                    if (session.Phase == SessionPhase.Replaying) session.TryNextEvent(out _);
+                    else if (session.Phase == SessionPhase.HumanTurn) PlayHigh(session);
+                    else session.PlayBotTurn();
+                }
+                // The bot must still be thinking, so that the screen has time to show the button.
+                if (session.Phase != SessionPhase.Over && session.Engine.Trick.Count == 0) return seed;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EveryBubbleFitsAndCoversNothing([Values(Language.Hinglish, Language.English, Language.Hindi)] Language language, [Values(360, 720)] int width)
         {
             yield return Launch(width, HeightFor(width), 0.02f);

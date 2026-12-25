@@ -87,6 +87,29 @@ namespace Bhabhi.Core.Session
         /// <summary>Every human is safe and only bots are left, so the rest changes nothing for the players' own result.</summary>
         public bool OnlyBotsLeft => ActiveHumans == 0 && !Engine.IsOver;
 
+        /// <summary>
+        /// The last human still playing is sure to get out on this trick, whatever anybody plays: they face one bot,
+        /// hold one card and do not lead, and that card cannot win the trick. Everything used here is known to that
+        /// player: their own card, the card on the table and that a two is the lowest card.
+        /// </summary>
+        public bool HumanCannotLose
+        {
+            get
+            {
+                if (Engine.IsOver || Engine.ActiveCount != 2 || ActiveHumans != 1) return false;
+                int human = Enumerable.Range(0, Seats.Count).First(i => Seats[i].IsHuman && Engine.IsActive(i));
+                int bot = Engine.NextActive(human);
+                if (Engine.HandOf(human).Count != 1) return false;
+                Card card = Engine.HandOf(human)[0];
+                if (Engine.Trick.Count == 0) return Engine.CurrentSeat == bot && card.Rank == Rank.Two;
+                Card led = Engine.Trick[0].Card;
+                return Engine.Trick[0].Seat == bot && (card.Suit != led.Suit || card.RankValue < led.RankValue);
+            }
+        }
+
+        /// <summary>Whether leaving now counts as giving up.</summary>
+        public bool LeavingConcedes => ActiveHumans > 0 && !HumanCannotLose;
+
         /// <summary>The seat whose cards may be drawn face up, or -1 while every hand must stay hidden.</summary>
         public int VisibleSeat
         {
@@ -188,19 +211,22 @@ namespace Bhabhi.Core.Session
             return true;
         }
 
-        /// <summary>Settles the match when the player leaves: they concede, or if already safe the bots play it out.</summary>
+        /// <summary>Settles the match when the player leaves: they concede, or if they are safe or sure to be, it is played out.</summary>
         public void Leave()
         {
             _events.Clear();
             if (Engine.IsOver) return;
-            if (ActiveHumans > 0)
+            if (LeavingConcedes)
             {
                 Concede();
                 return;
             }
             while (!Engine.IsOver)
             {
-                MoveBot();
+                int seat = Engine.CurrentSeat;
+                // A human still here holds a single card, so there is nothing to choose.
+                if (Seats[seat].IsHuman) Engine.Play(seat, Engine.LegalCards(seat)[0]);
+                else MoveBot();
                 _events.Clear();
             }
         }

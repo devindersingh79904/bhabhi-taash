@@ -210,6 +210,40 @@ namespace Bhabhi.Core.Tests
             Assert.That((conceded, safe > 5), Is.EqualTo((40, true)));
         }
 
+        /// <summary>The human plays their highest card, which often leaves a two for last.</summary>
+        private static void PlayHigh(GameSession s) => s.PlayCard(s.Engine.LegalCards(s.Engine.CurrentSeat).OrderByDescending(c => c.RankValue).First());
+
+        [TestCase("HBBB", true)]
+        [TestCase("HBBBBB", false)]
+        [TestCase("HHBB", true)]
+        public void AHumanWhoCannotLoseNeverLosesAndMayEndAtOnce(string kinds, bool end)
+        {
+            int sure = 0;
+            for (long seed = 0; seed < 400; seed++)
+            {
+                using GameSession s = Session(kinds, seed);
+                int safeSeat = -1;
+                while (s.Phase != SessionPhase.Over)
+                {
+                    Drain(s);
+                    if (s.HumanCannotLose && safeSeat < 0)
+                    {
+                        sure++;
+                        safeSeat = Enumerable.Range(0, kinds.Length).Single(i => kinds[i] == 'H' && s.Engine.IsActive(i));
+                        Assert.That(s.LeavingConcedes, Is.False);
+                        if (end) s.Leave();
+                    }
+                    if (s.Phase == SessionPhase.PrivacyShield) s.ConfirmShield();
+                    if (s.Phase == SessionPhase.HumanTurn) PlayHigh(s);
+                    else if (s.Phase == SessionPhase.BotTurn) s.PlayBotTurn();
+                }
+                if (safeSeat < 0) continue;
+                Assert.That((s.Engine.Result.Reason == EndReason.Conceded, s.Engine.Result.EscapeOrder.Contains(safeSeat)), Is.EqualTo((false, true)), $"seed {seed}");
+                Assert.That(s.Engine.Result.LoserSeat, Is.Not.EqualTo(safeSeat));
+            }
+            Assert.That(sure, Is.GreaterThan(10));
+        }
+
         [TestCase("HBBB")]
         [TestCase("HHBBB")]
         public void TheHintIsAlwaysAllowedAndChangesNothing(string kinds)

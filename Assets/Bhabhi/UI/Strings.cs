@@ -59,6 +59,7 @@ namespace Bhabhi.UI
             ["sayShocked"] = Row("Baap re!", "So many!", "बाप रे!"),
             ["saySad"] = Row("Arre yaar!", "Oh no!", "अरे यार!"),
             ["sayPhew"] = Row("Main out!", "I'm out!", "मैं बाहर!"),
+            ["sayLost"] = Row("Haar pakki!", "I can't win!", "हार पक्की!"),
             ["oneTap"] = Row("Ek tap mein card chalo", "Play with one tap", "एक टैप में पत्ता चलो"),
             ["autoPlay"] = Row("Akela card apne aap chalo", "Auto-play the only card", "अकेला पत्ता अपने आप चलो"),
             ["takeLeft"] = Row("Baayein se lo", "Take from left", "बाएँ से लो"),

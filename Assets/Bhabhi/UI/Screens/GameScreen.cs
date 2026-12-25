@@ -78,6 +78,7 @@ namespace Bhabhi.UI.Screens
         private bool _dealing = true;
         private bool _handScrolls;
         private bool _offeredEnd;
+        private bool _saidLost;
 
         /// <summary>Shows the session as it stands: freshly dealt, or resumed in the middle of a trick.</summary>
         public GameScreen(App app, GameSession session, float playedSeconds = 0) : base(app)
@@ -103,6 +104,9 @@ namespace Bhabhi.UI.Screens
 
         /// <summary>Only bots are left, and the table already shows it.</summary>
         private bool Watching => _session.OnlyBotsLeft && Enumerable.Range(0, _safeRank.Length).All(i => !_session.Seats[i].IsHuman || _safeRank[i] > 0);
+
+        /// <summary>The player still holds a card but can no longer lose, and the table already shows it.</summary>
+        private bool SureToBeSafe => _session.Phase != SessionPhase.Replaying && _session.HumanCannotLose;
 
         public override VisualElement Build()
         {
@@ -194,6 +198,11 @@ namespace Bhabhi.UI.Screens
                         break;
                     case SessionPhase.BotTurn:
                         RefreshTurn();
+                        if (SureToBeSafe && !_saidLost)
+                        {
+                            _saidLost = true;
+                            _seatViews[_session.Engine.CurrentSeat].Say(T("sayLost"), Reaction.Sad);
+                        }
                         if (Watching && !_offeredEnd)
                         {
                             OfferEnd();
@@ -549,8 +558,11 @@ namespace Bhabhi.UI.Screens
             _suggest.SetEnabled(mine);
             bool watching = Watching;
             if (watching) _hint.text = T("watching");
-            _play.style.display = _suggest.style.display = watching ? DisplayStyle.None : DisplayStyle.Flex;
-            _end.style.display = watching ? DisplayStyle.Flex : DisplayStyle.None;
+            bool sure = SureToBeSafe;
+            _play.style.display = watching ? DisplayStyle.None : DisplayStyle.Flex;
+            // With one card left there is nothing to suggest, and three buttons do not fit a small phone.
+            _suggest.style.display = watching || sure ? DisplayStyle.None : DisplayStyle.Flex;
+            _end.style.display = watching || sure ? DisplayStyle.Flex : DisplayStyle.None;
             int left = mine && engine.ValidateTakeFromLeft(turn) == MoveError.None ? engine.NextActive(turn) : -1;
             for (int i = 0; i < _seatViews.Length; i++) _seatViews[i].OfferTake(i == left);
             ShowLastTrickOnTable();
@@ -859,10 +871,10 @@ namespace Bhabhi.UI.Screens
             Ui.Dialog(App, T(_session.IsPassAndPlay ? "endTitleAll" : "endTitle"), T("endBody"), T("seeResult"), "btn-primary", EndGame, T("keepWatching"));
         }
 
-        /// <summary>The bots finish at once by the same rules, so the result counts like any other.</summary>
+        /// <summary>The rest is played at once by the same rules, so the result counts like any other.</summary>
         private void EndGame()
         {
-            if (_finished || !Watching) return;
+            if (_finished || !(Watching || SureToBeSafe)) return;
             _finished = true;
             _session.Leave();
             App.Sounds.Play(Sound.Safe);
@@ -980,7 +992,7 @@ namespace Bhabhi.UI.Screens
             if (_shield != null) FillShield();
         }
 
-        private string LeaveCost => T(_session.IsPassAndPlay || _session.Engine.IsActive(0) ? "leaveBody" : "leaveSafe");
+        private string LeaveCost => T(_session.LeavingConcedes ? "leaveBody" : "leaveSafe");
 
         private void AskRestart()
         {
@@ -1040,10 +1052,12 @@ namespace Bhabhi.UI.Screens
             public void KeepBubbleBelow(float screenTop) => _bubble.style.top = Mathf.Max(BubbleTop, screenTop);
 
             /// <summary>The face changes and says a few words for a moment.</summary>
-            public void React(Reaction reaction)
+            public void React(Reaction reaction) => Say(T("say" + reaction), reaction);
+
+            public void Say(string words, Reaction reaction)
             {
                 _face.Show(reaction);
-                _words.text = T("say" + reaction);
+                _words.text = words;
                 _bubble.AddToClassList("bubble-on");
                 BringToFront();
                 _quiet?.Pause();
