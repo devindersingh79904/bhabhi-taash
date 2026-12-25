@@ -1,36 +1,14 @@
 """Moves a version that is already on the internal test track to another Google Play track, or halts its rollout.
 
 Nothing is uploaded, so players get exactly the bundle that was tested. Settings come from environment
-variables, see .github/workflows/play-release.yml. Set PLAY_API to test against another server.
+variables, see .github/workflows/play-release.yml.
 """
-import json
 import os
 import sys
-import urllib.error
-import urllib.request
 
-PACKAGE = "com.devinder.bhabhitaash"
-API = os.environ.get("PLAY_API", "https://androidpublisher.googleapis.com") + f"/androidpublisher/v3/applications/{PACKAGE}/edits"
+from play_api import call, report
+
 CARRIED = ("name", "releaseNotes", "inAppUpdatePriority")
-
-
-def call(method, path="", body=None):
-    request = urllib.request.Request(API + path, method=method, data=None if body is None else json.dumps(body).encode())
-    request.add_header("Authorization", "Bearer " + os.environ["PLAY_TOKEN"])
-    request.add_header("Content-Type", "application/json")
-    try:
-        with urllib.request.urlopen(request, timeout=60) as answer:
-            return json.loads(answer.read() or b"{}")
-    except urllib.error.HTTPError as error:
-        if method == "GET" and error.code == 404:
-            return {}
-        try:
-            reason = json.loads(error.read())["error"]["message"]
-        except (ValueError, KeyError, TypeError):
-            reason = error.reason
-        sys.exit(f"::error::Google Play refused ({error.code}): {reason}")
-    except OSError as error:
-        sys.exit(f"::error::Google Play could not be reached: {error}")
 
 
 def codes(release):
@@ -94,10 +72,7 @@ def main():
     call("PUT", f"{edit}/tracks/{track}", {"track": track, "releases": releases})
     # Nothing changes for anybody before this.
     call("POST", f"{edit}:commit")
-    print(result)
-    if "GITHUB_STEP_SUMMARY" in os.environ:
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-            summary.write(result + "\n")
+    report(result)
 
 
 if __name__ == "__main__":

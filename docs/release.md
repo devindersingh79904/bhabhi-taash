@@ -7,11 +7,15 @@ Two GitHub Actions, both started from the Actions page:
 Rule tests also run on every push to `master` and every pull request (`tests.yml`).
 
 ## Make a release
-1. Rewrite `news1`-`news4` in `Strings.cs` (shown in the game after updating) and `release-notes/whatsnew-en-US` and `whatsnew-hi-IN` (500 characters each at most).
-2. Do one of these:
-   - **Tag:** push a tag such as `v1.1.0`. It builds version 1.1.0 and uploads it to the internal track.
-   - **By hand:** Actions > Android release > Run workflow. Type the version name, and tick "Upload" to send it to the internal track; otherwise it only builds.
-3. The bundle can be downloaded from the run page for 30 days.
+1. Rewrite `news1`-`news4` in `Strings.cs` (shown in the game after updating) and `release-notes/whatsnew-en-US` and `whatsnew-hi-IN` (500 characters each at most). For a new version name, change `bundleVersion` in `ProjectSettings/ProjectSettings.asset`.
+2. Do one of these. Each builds, signs and uploads to the internal test track without further steps:
+   - **Push or merge to `master`.** Only changes in `Assets`, `Packages`, `ProjectSettings` or `release-notes` start a build.
+   - **Tag:** push a tag such as `v1.2.0`. The tag is the version name.
+   - **By hand:** Actions > Android release > Run workflow. Untick "Upload" to only build.
+3. The run's summary page shows the highest version code found on Google Play, the new code, the version name and the track. The bundle can be downloaded there for 30 days.
+4. Check it in Play Console > Test and release > Testing > Internal testing.
+
+This workflow never releases to players and never sends anything for review.
 
 ## Release to players
 1. Test the version from the internal track.
@@ -31,7 +35,8 @@ A personal Play account created after 13 November 2023 can use production only a
 
 ## Version numbers
 - Version name: from the tag or the typed version, otherwise `bundleVersion` in `ProjectSettings/ProjectSettings.asset`.
-- Version code: `100 + run number x 10 + attempt`. It rises with every run and re-run, so a code is never used twice. Bundles built on a PC must stay at 100 or below (`BHABHI_VERSION_CODE`). Renaming the workflow file restarts the run number: raise the 100 first.
+- Version code: asked from Google Play on every run: one more than the highest code of any bundle it holds, on any track. So it is always new, also after a bundle was uploaded by hand, and no number is edited by hand. Two runs never ask at the same time. If Google Play cannot be asked, the run stops instead of guessing.
+- `AndroidBundleVersionCode` in the project settings is not used for releases.
 
 ## Secrets
 Quickest: run `tools\set-release-secrets.ps1` in your own terminal. It asks for the passwords without showing them, sends them to GitHub and lists what is still missing. The upload key made by `Builds\playstore.ps1` has the alias `upload` and one password for both keystore and key. Or add them by hand:
@@ -62,10 +67,11 @@ GitHub emails whoever started the run. Open the run and read the red step.
 | Message | Cause |
 |:--|:--|
 | `Secret ... is not set` | Add the named secret |
-| Unity activation fails | Licence file expired or from another account: make a new one |
+| Unity activation fails | Licence file expired or from another account: make a new one (Hub > Licenses > Add, even if one is listed; sign out and in if the Hub reports a failure) |
+| `TimeStamp validation failed` | The build action was moved off its v4 line, which is the only one that accepts a free Personal licence file |
 | `Set BHABHI_KEYSTORE ...`, or Gradle `keystore password was incorrect` | A signing secret is missing or wrong |
 | `Package not found` in the upload step | No bundle uploaded by hand yet, or the service account was not invited |
 | `Google Play refused (403)` | The service account lacks the permission for that track, or the account has no production access yet |
-| `Version code ... has already been used` | A bundle built by hand used a code above 100 |
+| `Version code ... has already been used` | A bundle was uploaded by hand while the run was building: run it again |
 
 A failed run uploads nothing.

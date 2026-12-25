@@ -47,3 +47,6 @@ Thumbs.db
 
 # Local developer settings
 /.env
+
+# Python caches
+__pycache__/
