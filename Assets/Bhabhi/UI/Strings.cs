@@ -60,6 +60,8 @@ namespace Bhabhi.UI
             ["saySad"] = Row("Arre yaar!", "Oh no!", "अरे यार!"),
             ["sayPhew"] = Row("Main out!", "I'm out!", "मैं बाहर!"),
             ["sayLost"] = Row("Haar pakki!", "I can't win!", "हार पक्की!"),
+            ["cantWin"] = Row("Ab jeet nahi sakte. Game khatam kar sakte ho.", "You can't win this one. You may end the game.", "अब जीत नहीं सकते। खेल ख़त्म कर सकते हो।"),
+            ["leaveLost"] = Row("Yeh game ab jeet nahi sakte. Yeh aam haar gini jayegi.", "This game can no longer be won. It counts as a normal loss.", "यह खेल अब जीत नहीं सकते। यह आम हार गिनी जाएगी।"),
             ["oneTap"] = Row("Ek tap mein card chalo", "Play with one tap", "एक टैप में पत्ता चलो"),
             ["autoPlay"] = Row("Akela card apne aap chalo", "Auto-play the only card", "अकेला पत्ता अपने आप चलो"),
             ["takeLeft"] = Row("Baayein se lo", "Take from left", "बाएँ से लो"),

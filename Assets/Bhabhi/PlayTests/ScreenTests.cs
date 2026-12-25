@@ -1513,21 +1513,58 @@ namespace Bhabhi.PlayTests
             Assert.That((score.GamesPlayed, score.Escapes, score.Conceded), Is.EqualTo((1, 1, 0)));
         }
 
+        [UnityTest]
+        public IEnumerator APlayerWhoCannotWinMayEndTheGameAsANormalLoss()
+        {
+            yield return Launch(360, 640, 0.02f);
+            _app.Data.Settings.ReduceMotion = true;
+            yield return StartGame("HBBB", SeedWhere(PlayLow, s => s.HumanCannotWin));
+            Button end = _app.Root.Q<Button>(className: "end");
+            float limit = Time.realtimeSinceStartup + 60;
+            while (end.resolvedStyle.display == DisplayStyle.None)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(limit));
+                Assert.That(_app.CurrentScreen, Is.InstanceOf<GameScreen>(), "the match ended before it was certain");
+                if (Session.Phase == SessionPhase.HumanTurn) PlayLow(Session);
+                yield return null;
+            }
+            App.WaitScale = 50;
+            Assert.That(Session.HumanCannotWin, Is.True);
+            // It can also become certain after the player's lead, while the bot is about to play.
+            if (Session.Phase == SessionPhase.HumanTurn) Assert.That(_app.Root.Q<Label>(className: "hint").text, Is.EqualTo(Strings.Get("cantWin")));
+            yield return Capture("cannot-win");
+            _app.Back();
+            Click(Strings.Get("home"));
+            Assert.That(_app.Root.Query<Label>().ToList().Any(l => l.text == Strings.Get("leaveLost")), Is.True);
+            _app.Back();
+            _app.Back();
+            Press(end);
+            Press(end);
+            Assert.That(_app.CurrentScreen, Is.InstanceOf<ResultScreen>());
+            ScoreCard score = _app.Data.Profile.Score(ScoreMode.Offline);
+            Assert.That((score.GamesPlayed, score.Escapes, score.BhabhiCount, score.Conceded), Is.EqualTo((1, 0, 1, 0)));
+        }
+
+        private static void PlayLow(GameSession s) => s.PlayCard(s.Engine.LegalCards(0).OrderBy(c => c.RankValue).First());
+
         private static void PlayHigh(GameSession s) => s.PlayCard(s.Engine.LegalCards(0).OrderByDescending(c => c.RankValue).First());
 
         /// <summary>Plays matches without the screen to find one where the player's last card is sure to get them out.</summary>
-        private static long SeedWhereTheLastCardCannotLose()
+        private static long SeedWhereTheLastCardCannotLose() => SeedWhere(PlayHigh, s => s.HumanCannotLose);
+
+        /// <summary>The first match in which the result becomes certain before a trick, when the human plays this way.</summary>
+        private static long SeedWhere(System.Action<GameSession> play, System.Func<GameSession, bool> certain)
         {
             for (long seed = 0; ; seed++)
             {
                 using var session = new GameSession(new MatchSettings(4), Seats("HBBB"), new SeededRandomSource(seed));
-                while (session.Phase != SessionPhase.Over && !session.HumanCannotLose)
+                while (session.Phase != SessionPhase.Over && !certain(session))
                 {
                     if (session.Phase == SessionPhase.Replaying) session.TryNextEvent(out _);
-                    else if (session.Phase == SessionPhase.HumanTurn) PlayHigh(session);
+                    else if (session.Phase == SessionPhase.HumanTurn) play(session);
                     else session.PlayBotTurn();
                 }
-                // The bot must still be thinking, so that the screen has time to show the button.
+                // Nobody has played to the trick yet, so the screen has time to show the button.
                 if (session.Phase != SessionPhase.Over && session.Engine.Trick.Count == 0) return seed;
             }
         }

@@ -108,6 +108,8 @@ namespace Bhabhi.UI.Screens
         /// <summary>The player still holds a card but can no longer lose, and the table already shows it.</summary>
         private bool SureToBeSafe => _session.Phase != SessionPhase.Replaying && _session.HumanCannotLose;
 
+        private bool SureToLose => _session.Phase != SessionPhase.Replaying && _session.HumanCannotWin;
+
         public override VisualElement Build()
         {
             _status = Ui.Text(string.Empty, "heading grow center");
@@ -558,9 +560,10 @@ namespace Bhabhi.UI.Screens
             _suggest.SetEnabled(mine);
             bool watching = Watching;
             if (watching) _hint.text = T("watching");
-            bool sure = SureToBeSafe;
+            bool sure = SureToBeSafe || SureToLose;
+            if (mine && SureToLose) _hint.text = T("cantWin");
             _play.style.display = watching ? DisplayStyle.None : DisplayStyle.Flex;
-            // With one card left there is nothing to suggest, and three buttons do not fit a small phone.
+            // The result is certain, so there is nothing to suggest, and three buttons do not fit a small phone.
             _suggest.style.display = watching || sure ? DisplayStyle.None : DisplayStyle.Flex;
             _end.style.display = watching || sure ? DisplayStyle.Flex : DisplayStyle.None;
             int left = mine && engine.ValidateTakeFromLeft(turn) == MoveError.None ? engine.NextActive(turn) : -1;
@@ -874,10 +877,10 @@ namespace Bhabhi.UI.Screens
         /// <summary>The rest is played at once by the same rules, so the result counts like any other.</summary>
         private void EndGame()
         {
-            if (_finished || !(Watching || SureToBeSafe)) return;
+            if (_finished || !(Watching || SureToBeSafe || SureToLose)) return;
             _finished = true;
             _session.Leave();
-            App.Sounds.Play(Sound.Safe);
+            App.Sounds.Play(!_session.IsPassAndPlay && _session.Engine.Result.LoserSeat == 0 ? Sound.Lose : Sound.Safe);
             App.FinishMatch(_session, PlayedTime);
         }
 
@@ -992,7 +995,7 @@ namespace Bhabhi.UI.Screens
             if (_shield != null) FillShield();
         }
 
-        private string LeaveCost => T(_session.LeavingConcedes ? "leaveBody" : "leaveSafe");
+        private string LeaveCost => T(_session.HumanCannotWin ? "leaveLost" : _session.LeavingConcedes ? "leaveBody" : "leaveSafe");
 
         private void AskRestart()
         {

@@ -34,7 +34,7 @@ A personal Play account created after 13 November 2023 can use production only a
 - Version code: `100 + run number x 10 + attempt`. It rises with every run and re-run, so a code is never used twice. Bundles built on a PC must stay at 100 or below (`BHABHI_VERSION_CODE`). Renaming the workflow file restarts the run number: raise the 100 first.
 
 ## Secrets
-Quickest: run `tools\set-release-secrets.ps1` in your own terminal. It asks for the passwords without showing them and sends everything to GitHub. Or add them by hand:
+Quickest: run `tools\set-release-secrets.ps1` in your own terminal. It asks for the passwords without showing them, sends them to GitHub and lists what is still missing. The upload key made by `Builds\playstore.ps1` has the alias `upload` and one password for both keystore and key. Or add them by hand:
 
 GitHub > Settings > Secrets and variables > Actions. Never put these in the repository, which is public.
 

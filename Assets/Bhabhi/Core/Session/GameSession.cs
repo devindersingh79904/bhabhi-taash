@@ -96,19 +96,43 @@ namespace Bhabhi.Core.Session
         {
             get
             {
-                if (Engine.IsOver || Engine.ActiveCount != 2 || ActiveHumans != 1) return false;
-                int human = Enumerable.Range(0, Seats.Count).First(i => Seats[i].IsHuman && Engine.IsActive(i));
-                int bot = Engine.NextActive(human);
-                if (Engine.HandOf(human).Count != 1) return false;
+                if (!LastHumanFacesOneBot(out int human, out int bot) || Engine.HandOf(human).Count != 1) return false;
                 Card card = Engine.HandOf(human)[0];
                 if (Engine.Trick.Count == 0) return Engine.CurrentSeat == bot && card.Rank == Rank.Two;
-                Card led = Engine.Trick[0].Card;
-                return Engine.Trick[0].Seat == bot && (card.Suit != led.Suit || card.RankValue < led.RankValue);
+                return Engine.Trick[0].Seat == bot && GetsOut(card, Engine.Trick[0].Card);
+            }
+        }
+
+        /// <summary>
+        /// The last human still playing is sure to lose on this trick, whatever they play: the bot's single card gets
+        /// it out against every card they may lead. This reads the bot's card, but only tells the player a result
+        /// that nothing can change any more.
+        /// </summary>
+        public bool HumanCannotWin
+        {
+            get
+            {
+                if (!LastHumanFacesOneBot(out int human, out int bot) || Engine.HandOf(bot).Count != 1) return false;
+                Card card = Engine.HandOf(bot)[0];
+                if (Engine.Trick.Count == 0) return Engine.CurrentSeat == human && Engine.LegalCards(human).All(led => GetsOut(card, led));
+                return Engine.Trick[0].Seat == human && GetsOut(card, Engine.Trick[0].Card);
             }
         }
 
         /// <summary>Whether leaving now counts as giving up.</summary>
-        public bool LeavingConcedes => ActiveHumans > 0 && !HumanCannotLose;
+        public bool LeavingConcedes => ActiveHumans > 0 && !HumanCannotLose && !HumanCannotWin;
+
+        private bool LastHumanFacesOneBot(out int human, out int bot)
+        {
+            human = bot = Nobody;
+            if (Engine.IsOver || Engine.ActiveCount != 2 || ActiveHumans != 1) return false;
+            human = Enumerable.Range(0, Seats.Count).First(i => Seats[i].IsHuman && Engine.IsActive(i));
+            bot = Engine.NextActive(human);
+            return true;
+        }
+
+        /// <summary>A last card that does not win the trick leaves its player with nothing: it is thrown off suit, or it is lower.</summary>
+        private static bool GetsOut(Card last, Card led) => last.Suit != led.Suit || last.RankValue < led.RankValue;
 
         /// <summary>The seat whose cards may be drawn face up, or -1 while every hand must stay hidden.</summary>
         public int VisibleSeat
@@ -211,7 +235,7 @@ namespace Bhabhi.Core.Session
             return true;
         }
 
-        /// <summary>Settles the match when the player leaves: they concede, or if they are safe or sure to be, it is played out.</summary>
+        /// <summary>Settles the match when the player leaves: they concede, or if the result is already certain, it is played out.</summary>
         public void Leave()
         {
             _events.Clear();
@@ -224,7 +248,7 @@ namespace Bhabhi.Core.Session
             while (!Engine.IsOver)
             {
                 int seat = Engine.CurrentSeat;
-                // A human still here holds a single card, so there is nothing to choose.
+                // A human still here cannot change the result, whichever card it is.
                 if (Seats[seat].IsHuman) Engine.Play(seat, Engine.LegalCards(seat)[0]);
                 else MoveBot();
                 _events.Clear();

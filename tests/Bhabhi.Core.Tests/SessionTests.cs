@@ -244,6 +244,36 @@ namespace Bhabhi.Core.Tests
             Assert.That(sure, Is.GreaterThan(10));
         }
 
+        [TestCase("HBBB", true)]
+        [TestCase("HBBBBB", false)]
+        [TestCase("HHBB", true)]
+        public void AHumanWhoCannotWinAlwaysLosesAndMayEndAtOnceWithoutConceding(string kinds, bool end)
+        {
+            int sure = 0;
+            for (long seed = 0; seed < 400; seed++)
+            {
+                using GameSession s = Session(kinds, seed);
+                int lost = -1;
+                while (s.Phase != SessionPhase.Over)
+                {
+                    Drain(s);
+                    if (s.HumanCannotWin && lost < 0)
+                    {
+                        sure++;
+                        lost = Enumerable.Range(0, kinds.Length).Single(i => kinds[i] == 'H' && s.Engine.IsActive(i));
+                        Assert.That((s.LeavingConcedes, s.HumanCannotLose), Is.EqualTo((false, false)));
+                        if (end) s.Leave();
+                    }
+                    if (s.Phase == SessionPhase.PrivacyShield) s.ConfirmShield();
+                    // The lowest card first, so the high ones stay and the human often loses.
+                    if (s.Phase == SessionPhase.HumanTurn) s.PlayCard(s.Engine.LegalCards(s.Engine.CurrentSeat).OrderBy(c => c.RankValue).ThenBy(_ => seed % 3).First());
+                    else if (s.Phase == SessionPhase.BotTurn) s.PlayBotTurn();
+                }
+                if (lost >= 0) Assert.That((s.Engine.Result.LoserSeat, s.Engine.Result.Reason == EndReason.Conceded), Is.EqualTo((lost, false)), $"seed {seed}");
+            }
+            Assert.That(sure, Is.GreaterThan(10));
+        }
+
         [TestCase("HBBB")]
         [TestCase("HHBBB")]
         public void TheHintIsAlwaysAllowedAndChangesNothing(string kinds)
