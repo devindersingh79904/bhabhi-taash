@@ -88,6 +88,7 @@ namespace Bhabhi.Editor
             PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)config.MinSdk;
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
             PlayerSettings.Android.bundleVersionCode = config.VersionCode;
+            ShowSystemBars();
             PlayerSettings.SplashScreen.logos = new[] { PlayerSettings.SplashScreenLogo.Create(2, SplashLogo()) };
             PlayerSettings.SplashScreen.backgroundColor = new Color32(0x07, 0x24, 0x16, 255);
             PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { Icon("Icon") }, IconKind.Any);
@@ -96,6 +97,23 @@ namespace Bhabhi.Editor
             foreach (PlatformIcon icon in icons) icon.SetTextures(Icon("IconBackground"), Icon("IconForeground"), Icon("IconMonochrome"));
             PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive, icons);
 #endif
+        }
+
+        /// <summary>
+        /// A hidden navigation bar slides in over the cards, and Screen.safeArea does not count it. A visible bar is counted,
+        /// so the page background runs behind both bars and everything else stays clear of them.
+        /// </summary>
+        private static void ShowSystemBars()
+        {
+            const AndroidWindowInsetsType bars = AndroidWindowInsetsType.StatusBars | AndroidWindowInsetsType.NavigationBars;
+            PlayerSettings.Android.startInFullscreen = false;
+            PlayerSettings.Android.renderOutsideSafeArea = true;
+            PlayerSettings.Android.requestedVisibleInsets = bars;
+            PlayerSettings.Android.requestedOverlappingInsets = bars;
+            PlayerSettings.Android.systemBarsBehavior = AndroidSystemBarsBehavior.Default;
+            PlayerSettings.Android.systemBarsBackground = AndroidSystemBarsBackground.Transparent;
+            PlayerSettings.Android.SetInsetsAppearance(AndroidWindowInsetsType.StatusBars, AndroidWindowInsetsAppearance.Light);
+            PlayerSettings.Android.SetInsetsAppearance(AndroidWindowInsetsType.NavigationBars, AndroidWindowInsetsAppearance.Light);
         }
 
         private static Sprite SplashLogo()

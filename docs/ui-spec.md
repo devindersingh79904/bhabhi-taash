@@ -59,6 +59,9 @@ Vibration: a short tick for a card, a stronger one for your turn, a thud for a t
 Back closes only the top layer, and works the same for the button and the gesture:
 question or full page -> pause menu -> match. In a match, Back opens the pause menu. Every menu page goes Home, except the privacy policy, which goes to Settings. On Home it asks "Exit Bhabhi Taash?": Stay (gold) or Exit (red). Back never answers a question with yes.
 
+## System bars
+The status bar and navigation bar stay visible and transparent; the page background runs behind them. Every control and card stays inside `Screen.safeArea`, which counts visible bars only: this is why the game is not full screen. Pop-ups dim the whole screen, bars included. `App.FitScreen` recalculates when the safe area changes, for example when the navigation mode is switched. `ManifestChanges` stops Android from closing the app on that switch.
+
 ## Resume
 - The match is saved after the deal and after every move, so closing the app in any way loses nothing.
 - Play Solo or Family with an unfinished match opens "Resume your game?" with the trick number: Resume continues at once without dealing again; New game opens the setup page. Back closes the question.

@@ -239,6 +239,35 @@ namespace Bhabhi.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator EverythingStaysClearOfTheSystemBars([Values("home", "solo", "family", "score", "settings", "rules", "game", "pause", "exit")] string page)
+        {
+            yield return Launch(waitScale: 0.02f);
+            const float top = 52, bottom = 48;
+            _app.SetInsets(new Vector4(top, 0, bottom, 0));
+            if (page == "solo" || page == "family") _app.ShowSetup(page == "family");
+            else if (page == "score") _app.ShowScore();
+            else if (page == "settings") _app.ShowSettings();
+            else if (page == "rules") _app.ShowRules();
+            else if (page != "home")
+            {
+                yield return StartGame("HBBB", 3);
+                if (page != "game") Click(Strings.Get("menu"));
+                if (page == "exit") Click(Strings.Get("home"));
+            }
+            yield return Capture("bars-" + page);
+            Rect whole = _app.Root.worldBound;
+            foreach (VisualElement e in _app.Root.Query<VisualElement>().Where(e => e is Button || e.ClassListContains("hand-card")).ToList())
+            {
+                // Content that scrolls may pass behind the edge; its scroll area may not.
+                Rect bounds = (e.GetFirstAncestorOfType<ScrollView>() ?? e).worldBound;
+                Assert.That(bounds.yMin, Is.GreaterThanOrEqualTo(top - 0.5f), "under the status bar on " + page);
+                Assert.That(bounds.yMax, Is.LessThanOrEqualTo(whole.yMax - bottom + 0.5f), "under the navigation bar on " + page);
+            }
+            foreach (VisualElement overlay in _app.Root.Children().Where(e => e.ClassListContains("overlay")))
+                Assert.That(overlay.worldBound, Is.EqualTo(whole), "the dimming covers the whole screen");
+        }
+
+        [UnityTest]
         public IEnumerator ContinueGameInTheExitQuestionGoesStraightBackToTheCards()
         {
             yield return Launch(waitScale: 0.02f);

@@ -73,19 +73,19 @@ PlayerSettings:
   thermalStateSeriousIOSFPS: 30
   thermalStateCriticalIOSFPS: 15
   disableDepthAndStencilBuffers: 0
-  androidStartInFullscreen: 1
+  androidStartInFullscreen: 0
   androidRenderOutsideSafeArea: 1
   androidUseSwappy: 1
-  androidRequestedVisibleInsets: 0
+  androidRequestedVisibleInsets: 3
   m_AndroidWindowInsets:
     2:
-      overlapping: 0
+      overlapping: 1
       appearance: 0
     1:
-      overlapping: 0
+      overlapping: 1
       appearance: 0
-  androidSystemBarsBehavior: 2
-  androidSystemBarsBackground: 0
+  androidSystemBarsBehavior: 1
+  androidSystemBarsBackground: 1
   androidDisplayOptions: 1
   androidBlitType: 0
   androidResizeableActivity: 1

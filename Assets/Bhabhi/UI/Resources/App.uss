@@ -51,9 +51,9 @@
 
 .overlay { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgba(0,0,0,0.72); justify-content: center; align-items: center; }
 .dialog { width: 100%; max-width: 420px; background-color: var(--dialog); }
+.dialog > .heading, .dialog > .body { -unity-text-align: middle-center; }
 .dialog-no { margin-top: 12px; }
-.overlay.shield { background-color: var(--page); }
-.overlay.shield { padding: 24px; }
+.overlay.shield { background-color: var(--page); padding: 24px; }
 .overlay.sheet > * { width: 100%; max-width: 528px; }
 .mine { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shield-body { width: 100%; max-width: 420px; }
